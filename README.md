@@ -22,7 +22,11 @@ Välj **Spela**. Följ portarna längs strandvägen, tjäna spelvalutan S och l�
 
 På stranden kan du simma. Gå fram till en parkerad bil för att låna den. Hämta din egen bil från **Garage**. Du kan välja mellan åtta lacker. Om du fastnar finns **Tillbaka till vägen** i spelmenyn. Under **Val** kan du ändra grafik, ljud, kameravstånd och tid på dygnet.
 
-### Spela tillsammans
+### Två på samma enhet
+
+Välj **Delad skärm**. Kör tillsammans direkt eller tryck på **Starta lopp**. Liggande läge delar iPaden mellan vänster och höger spelare. Stående läge ger varsin halva ovanför och nedanför. Spelare två har en egen lokal sparfil och använder piltangenter, L för att kliva i eller ur och K för handbroms eller hopp på dator. Båda kan öppna sina egna mobiler. I delat läge går all kommunikation lokalt mellan skärmarna.
+
+### Spela tillsammans på olika enheter
 
 1. Välj **Spela med en vän** och **Skapa rum**. Dela koden privat med den du vill spela med.
 2. Vännen öppnar spelet, väljer **Spela med en vän**, skriver in koden och väljer **Anslut**.

@@ -99,7 +99,7 @@ function onlinePage(){
     card('Två spelare anslutna',para('Orange prick visar din vän. Dela nya inlägg i Onda eller kör Strandduellen.')+
       btn('Hitta min vän','locate')+(duel?btn('Avbryt lopp','endrace'):n.requested?para('Väntar på svar…'):n.host?btn('Bjud in till lopp','invite','primary'):n.incoming?btn('Acceptera lopp','accept','primary'):para('Värden kan bjuda in till lopp.'))+
       para('Ett lopp avbryter ditt nuvarande uppdrag.'));
-  return html+btn('Lämna rummet','leave','wide');
+  return seat?html+para('Använd Avsluta överst för att lämna delad skärm.'):html+btn('Lämna rummet','leave','wide');
 }
 function phone(page){
   if(app==='feed'&&$('caption'))draft=$('caption').value;
@@ -147,7 +147,7 @@ function phone(page){
       html=card('Onda',para(network.state==='live'?'Nya inlägg delas med din vän tills ni lämnar rummet. Äldre lokala inlägg delas aldrig.':'Bara du ser dina lokala inlägg. Anslut en vän för att dela nya inlägg.')+
         (picture?'<img alt="Ditt foto" src="'+picture+'">'+btn('Ta bort bilden','discard'):'')+
         '<textarea id="caption" maxlength="160" rows="2" placeholder="Vad händer i Costa Azul?"></textarea>'+
-        btn(icon('camera'),'camera')+btn(network.state==='live'?'Dela med vän':'Publicera lokalt','post','primary'))+'<div id="posts"></div>';break;
+        btn(icon('camera')+' Foto','camera')+btn(network.state==='live'?'Dela med vän':'Publicera lokalt','post','primary'))+'<div id="posts"></div>';break;
     case 'online':html=onlinePage();break;
     case 'radio':
       html=card('Rádio Costa',para('Originalmusik från ön. Välj station för att växla rytm.')+
@@ -194,7 +194,7 @@ $('inside').onclick=async e=>{
   if(duel&&['get','reset','job','stop','clear','paint'].includes(op))return notify('Slutför loppet först');
   switch(op){
     case 'resume':return phone('');
-    case 'quit':network.leave();started=false;phone('');$('splash').hidden=false;persist();return;
+    case 'quit':if(seat){parent.location.href='./';return}network.leave();started=false;phone('');$('splash').hidden=false;persist();return;
     case 'job':if(job?.i!==i)setJob(i);return phone('');
     case 'stop':setJob(null);return phone('');
     case 'clear':wp=null;return phone('');

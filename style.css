@@ -17,7 +17,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 #sfoot{bottom:max(4vh,var(--bottom));right:6vw;left:6vw;justify-content:space-between;font-size:11px}
 #sfoot button{letter-spacing:.3px;background:#0b172864;backdrop-filter:blur(8px);font-size:14px}
 #intro{width:max-content;max-width:100%;transform:translateY(-2vh)}
-h1{font-size:clamp(69px,min(13vw,20vh),220px);margin:0 0 0 -.044em;line-height:.96;font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;font-weight:1000;letter-spacing:-.088em;transform:skewX(-11deg);color:#fff6dd;-webkit-text-stroke:.031em;filter:drop-shadow(0 .038em 0 #f26645) drop-shadow(0 .078em 0 #1c344b)}
+h1{font-size:clamp(69px,min(13vw,20vh),220px);margin:0 0 0 -.044em;line-height:.96;font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;font-weight:1000;letter-spacing:-.064em;transform:skewX(-11deg);color:#fff6dd;-webkit-text-stroke:.031em;filter:drop-shadow(0 .038em 0 #f26645) drop-shadow(0 .078em 0 #1c344b)}
 #subtitle{font-size:clamp(18px,3vw,48px);font-weight:900;letter-spacing:.32em;transform:skewX(-11deg);color:var(--a);margin:1vh 0 0 .11em;text-shadow:0 3px 8px #132338}
 #intro p{font-size:clamp(15px,1.58vw,24px);margin:4.7vh 0 2.8vh;color:#fbf9ed}
 .startrow{display:flex;gap:10px;flex-wrap:wrap}
@@ -127,4 +127,20 @@ input,textarea{width:100%;padding:12px;background:#08121f;resize:none;user-selec
   #mapKey{width:86px}#touch{--size:53px}#speed{font-size:26px}#mission{font-size:14px}
   #phone{width:min(420px,100%);border-radius:24px}header{display:none}.apps{gap:12px}
   #inside .widget{display:none}.apps i{width:45px;height:45px;border-radius:14px}
+}
+
+#splitLink{display:inline-flex;gap:10px;justify-content:center;align-items:center;text-decoration:none;color:#fff;padding:0 3px;min-height:46px;font-size:15px;font-weight:700;text-shadow:0 2px 6px #0006}
+#splitLink span{background:#18344c;border:1px solid #fff8;border-radius:6px;padding:2px 5px;font-size:11px;color:var(--a)}
+#overlay{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+@media(max-height:520px){#sfoot span{display:none}#sfoot{justify-content:flex-end;pointer-events:none}#help{pointer-events:auto}}
+@media(max-width:710px) and (min-height:520px){
+  #mission{max-width:155px;font-size:14px;padding:10px}#hint{font-size:12px}
+  #touch{--size:clamp(54px,9vw,67px)}
+  #joystick{bottom:calc(var(--bottom) + 1vh)}
+  #keys{display:none}
+}
+@media(max-width:450px){
+  #dash #speed{font-size:20px}#rpm{width:64px}#mapKey{width:72px}
+  #nav{gap:4px}#mission{max-width:124px;font-size:12px;padding:7px}
+  #enter{bottom:calc(var(--bottom) + 8vh + var(--size)*1.68)}
 }

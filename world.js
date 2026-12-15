@@ -16,13 +16,15 @@ const locations=[['Stranden',241,40],['Pariserhjulet',258,-160],['Fyren',180,-25
 function district({x,z}){
   return z<-246?'Farol':x>249?'Praia Azul':z>=200?'Marina':x>=199?'Costa do Sol':x<-117?'Vila Velha':z<-120?'Norte':'Centro';
 }
+const seat=window.parent&&parent!==window?Number(new URLSearchParams(location.search).get('seat')):0;
+const saveKey=seat===2?'samba.guest.v1':'samba.v1';
 function readProgress(){
-  try{return JSON.parse(localStorage.getItem('samba.v1'))||{}}catch{return {}}
+  try{return JSON.parse(localStorage.getItem(saveKey))||{}}catch{return {}}
 }
 const save=Object.assign({cash:100,done:[],owned:[0],model:0,colors:[0,1,2],found:[],best:{},sound:true,radio:0,graphics:0,posts:[],likes:[],hour:16.5},readProgress());
 let storageWarning=false;
 function persist(){
-  try{localStorage.setItem('samba.v1',JSON.stringify(save))}
+  try{localStorage.setItem(saveKey,JSON.stringify(save))}
   catch{if(!storageWarning){storageWarning=true;notify('Kunde inte spara på enheten')}}
 }
 const avatar={x:242,z:42,a:0,v:0,model:save.model,color:save.colors[save.model],y:0,vy:0,step:0};

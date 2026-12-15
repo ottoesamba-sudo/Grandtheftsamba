@@ -85,14 +85,14 @@ function resolution(dt){
     }
     frames=0;sampleTime=0;
   }
-  let factor=min(window.devicePixelRatio||1,scale,sqrt((!gl?(save.graphics===2?680000:save.graphics===1?150000:325000):save.graphics===2?2600000:1500000)/(innerWidth*innerHeight)));
+  let factor=min(window.devicePixelRatio||1,scale,sqrt((seat?(gl?535000:155000):!gl?(save.graphics===2?680000:save.graphics===1?150000:325000):save.graphics===2?2600000:1500000)/(innerWidth*innerHeight)));
   let w=max(2,round(innerWidth*factor)),h=max(2,round(innerHeight*factor));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
 }
 function draw(time){
   let light=started?clamp(sin((save.hour-6)*PI/12)*1.8+.22,.085,1):1;
   let c=getView();
-  gpu.render(c,time,light,world,drawActors(),high);
+  gpu.render(c,time,light,world,drawActors(),high&&(!seat||save.graphics===2));
   return c;
 }
 let lastHud=0,wasDriving;
@@ -179,7 +179,8 @@ function shoot(){
 }
 function start(multi=false){
   started=true;$('splash').hidden=true;$('hud').hidden=false;
-  enableAudio();resetQuality();
+  if(!seat)enableAudio();
+  resetQuality();
   if(!job&&!wp&&!save.done.includes(0))setJob(0);
   if(multi)phone('online');else notify(job?'Följ de gröna portarna':'Välj uppdrag i mobilen');
 }
@@ -252,7 +253,7 @@ function frame(now){
   if(!$('toast').hidden&&now>toastEnd)$('toast').hidden=true;
   const online=network.state==='live';
   if((!started||app&&!online)&&now-renderTime<(gl?65:240))return;
-  if((save.graphics===1||!gl)&&now-renderTime<31)return;
+  if((save.graphics===1||!gl||seat)&&now-renderTime<31)return;
   let dt=clamp((now-lastTime)/1000,0,.12);lastTime=renderTime=now;
   if(started&&(!app||online)){
     lag+=dt;
