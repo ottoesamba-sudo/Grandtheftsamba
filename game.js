@@ -85,7 +85,7 @@ function resolution(dt){
     }
     frames=0;sampleTime=0;
   }
-  let factor=min(window.devicePixelRatio||1,scale,sqrt((save.graphics===2?2600000:1500000)/(innerWidth*innerHeight)));
+  let factor=min(window.devicePixelRatio||1,scale,sqrt((!gl?(save.graphics===2?680000:save.graphics===1?150000:325000):save.graphics===2?2600000:1500000)/(innerWidth*innerHeight)));
   let w=max(2,round(innerWidth*factor)),h=max(2,round(innerHeight*factor));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
 }
@@ -251,15 +251,15 @@ function frame(now){
   if(document.hidden)return;
   if(!$('toast').hidden&&now>toastEnd)$('toast').hidden=true;
   const online=network.state==='live';
-  if((!started||app&&!online)&&now-renderTime<65)return;
-  if(save.graphics===1&&now-renderTime<31)return;
+  if((!started||app&&!online)&&now-renderTime<(gl?65:240))return;
+  if((save.graphics===1||!gl)&&now-renderTime<31)return;
   let dt=clamp((now-lastTime)/1000,0,.12);lastTime=renderTime=now;
   if(started&&(!app||online)){
     lag+=dt;
     while(lag>=1/60){step(1/60);lag-=1/60}
     network.tick(dt,now);resolution(dt);
-  }else if(!canvas.width||canvas.width!==round(innerWidth*min(devicePixelRatio,scale))||app){
-    resolution(0);
+  }else{
+    resolution(0);sampleTime=frames=0;
   }
   sound();
   const c=draw(started?playTime:now*.001);hud(c,now);

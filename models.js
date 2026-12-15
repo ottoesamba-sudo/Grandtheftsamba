@@ -55,6 +55,7 @@ function automobile(model,paintId){
   b.box(0,top-.32,2.232,.417,.126,.024,0xf4eee1);
   for(let j=-3;j<=3;j++)b.box(j*.047,top-.318,2.248,.03,.066,.007,black);
   b.box(0,top-.196,2.241,.106,.066,.011,chrome,4);
+  b.plane(0,.026,0,1.98,4.22,0x242432);
   return b;
 }
 
@@ -140,7 +141,7 @@ function building(b,x,z,w,d,h,side){
   if(random()<.29)b.rod([x,h,z],[x,h+7,z],.12,.08,chrome,5);
   let id=floor(random()*labels.length);
   sign(b,x,3.31,z+(d*.5+.024)*side,8,.95,side===1?0:PI,id);
-  sign(b,x+Math.sign(x%80)*0+w*.5+.024,3.31,z,8,.95,-PI/2,(id+1)%12);
+  sign(b,x+w*.5+.024,3.31,z,8,.95,-PI/2,(id+1)%12);
 }
 
 const blocks=[],parks=[],barriers=[];

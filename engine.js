@@ -207,6 +207,7 @@ class Mesh {
     }
   }
   upload(gl,dynamic=false){
+    if(!gl){this.cpu=new Float32Array(this.data);this.data.length=0;return this}
     if(!this.vao){
       this.vao=gl.createVertexArray();this.buf=gl.createBuffer();
       gl.bindVertexArray(this.vao);gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);
@@ -223,7 +224,7 @@ class Mesh {
 
 function renderer(canvas,atlas){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
-  if(!gl)throw Error('WebGL 2 behövs. Prova att öppna spelet i en uppdaterad Safari.');
+  if(!gl)return softwareRenderer(canvas);
   const make=(v,f)=>{
     let program=gl.createProgram();
     for(let [type,src] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){

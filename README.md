@@ -2,7 +2,7 @@
 
 ## Samba — Costa Azul
 
-Ett eget, webbaserat 3D-spel på en fiktiv kustö. Spela i liggande läge på en iPad med WebGL 2 eller på dator.
+Ett eget, webbaserat 3D-spel på en fiktiv kustö. Spela i liggande läge på en iPad eller på dator. WebGL 2 rekommenderas. En enklare 3D-renderare används automatiskt om det saknas.
 
 **[Öppna spelet på GitHub Pages](https://ottoesamba-sudo.github.io/Grandtheftsamba/)**
 
