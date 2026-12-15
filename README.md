@@ -14,6 +14,7 @@ Ett fristående 3D-spel på en fiktiv kustö. Spela i liggande läge på iPad el
 | Spring eller simma snabbt | För styrspaken till kanten | Håll Skift |
 | Kliv i eller ur ett fordon | Dörr- eller bilknappen när du står still | E |
 | Prata, handla eller öppna en plats | Tryck på namnet som visas | F |
+| Vattenpistol | Tryck på vattenknappen till fots | Q |
 | Titta runt | Dra över spelvärlden | Vänsterpil, högerpil eller dra med musen |
 | Mobil eller karta | Telefonen eller minikartan | P eller M |
 | Radio | Välj Radio i telefonen | R |
@@ -22,7 +23,7 @@ Ett fristående 3D-spel på en fiktiv kustö. Spela i liggande läge på iPad el
 
 ## Platser och fordon
 
-Öppna **Resor** i mobilen för att komma direkt till en plats. Din bil står kvar där du lämnade den. I **Garage** kan du hämta ditt eget fordon igen. Det går också att välja en plats på **Karta** och följa den gröna rutten. En egen GPS-markering avbryter ett aktivt uppdrag.
+Öppna **Resor** i mobilen för att komma direkt till en plats. Din bil står kvar där du lämnade den. I **Garage** kan du hämta ditt eget fordon igen. Det går också att välja en plats på **Karta** och följa den gröna rutten. På kartan kan du trycka direkt på en butikssymbol för att sätta GPS till entrén. Samma symboler visas på minikartan. En egen GPS-markering avbryter ett aktivt uppdrag.
 
 - **Sportbilar** tar dig till Vela S och Falcão XR. Vid **Motorcykel** står en Moto R. Det finns fem bilmodeller och en motorcykel att köpa och lackera i Garage.
 - **Flygplats** tar dig till Aero 7. Håll gasen intryckt för att lyfta. Farten styr höjden. Bromsa över land för att gå ner.
@@ -33,7 +34,19 @@ Ett fristående 3D-spel på en fiktiv kustö. Spela i liggande läge på iPad el
 
 ## Spelvaluta och uppdrag
 
-I **Uppdrag** finns åtta valfria uppdrag. Välj **Kupper** för tre tidslopp med symbolpussel. Tryck på **Tacka ja** och kör genom första porten. I banker, villor och butiker kan du också acceptera en minikupp på plats. Allt sker med fiktiva symboler och spelvalutan S.
+I **Uppdrag** finns åtta valfria uppdrag. I **Kupper** kan du tacka ja till tre längre lopp. De börjar i Ouro, Luar eller Banco Oeste. Efter en vattenkupp får du en tidsgräns för att följa de gröna portarna med bil eller motorcykel. Klarar du loppet får du en bonus.
+
+### Vattenkupp
+
+Gå in till fots på en bank, i en villa eller i en matbutik, juicebar eller smyckesbutik. Tryck på **Vattenkupp** eller **Q** för att ta fram den fiskformade vattenpistolen. Efter 10 sekunders speltid i lokalen får du 340 S på en bank, 235 S i en smyckesbutik och 135 S på övriga platser. Du kan avbryta med samma knapp eller genom att lämna lokalen. Efter en lyckad kupp tar det 150 sekunder innan du kan göra en till på samma plats. Du kan även göra vattenkupper utan att ha valt ett uppdrag.
+
+### Sex stjärnor
+
+En pågående jakt blir mer intensiv om flera händelser följer på varandra. En vält lyktstolpe ger en stjärna, en övertagen bil ger två och en bankkupp ger tre om du börjar på noll. Det krävs flera allvarliga händelser för att nå sex. Nivån sjunker stegvis när det lugnar ner sig.
+
+Patrullerna kör från sina aktuella positioner. Poliserna kan lämna bilarna, springa och följa efter dig genom entréer. Vid fyra stjärnor lyfter en helikopter från flygplatsen. Från fem stjärnor deltar också militärens obeväpnade bandfordon. På nivå sex kan två helikoptrar och två bandfordon vara med samtidigt. Vanliga bilar kör i slingor genom korsningarna och förflyttas aldrig mellan kartans kanter.
+
+### Ekonomi
 
 Kör 850 meter på väg utan att skada bilen för 45 S. Tolv solmärken ger 90 S styck. **Plånbok** visar kontanter, bankkonto, smycken och historik. Banken tar emot insättningar och uttag i steg om 50 S.
 
@@ -66,4 +79,4 @@ Alla modeller byggs av egen geometri i models.js, harbor.js och rides.js. Motorn
 
 Kör `python3 -m http.server 8080` i projektmappen och öppna [localhost](http://localhost:8080). Ingen byggprocess behövs.
 
-Kör `node tests/raster.cjs` för att kontrollera reservgrafiken. Kör `node tests/smoke.cjs` med Node 22 eller senare. Testet använder förenklade DOM- och grafikobjekt. Det kontrollerar bland annat butiker, medkits, kupper, återstart, styrning, flyg, simning, dörrar, detaljnivåer, uppdragssteg, fordonsbyte och meddelanden mellan två simulerade klienter. Det testar inte webbläsarens grafikdrivrutin, internetanslutning eller verklig iPad-prestanda.
+Kör `node tests/raster.cjs` för att kontrollera reservgrafiken. Kör `node tests/smoke.cjs` med Node 22 eller senare. Testet använder förenklade DOM- och grafikobjekt. Det kontrollerar bland annat butiker, medkits, kuppens nedräkning, polisjakter, återstart, styrning, flyg, simning, dörrar, detaljnivåer, uppdragssteg, fordonsbyte och meddelanden mellan två simulerade klienter. Det testar inte webbläsarens grafikdrivrutin, internetanslutning eller verklig iPad-prestanda.

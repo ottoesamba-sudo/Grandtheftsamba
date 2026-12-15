@@ -103,7 +103,7 @@ function streetContacts(){
 const drivers=[];
 function takeCar(o){
   if(!o||o.gone>playTime||driving()||duel||dist(o,avatar)>5)return;
-  o.gone=playTime+28;avatar.dents=[];
+  o.gone=Infinity;avatar.dents=[];
   if(network.state==='live'&&!network.host)network.send({t:'ride',i:traffic.indexOf(o)});
   const side=rotate(-1.64,0,o.a);
   drivers.push({x:o.x+side[0],z:o.z+side[1],a:o.a-PI/2,at:playTime,style:1+o.color%6});
@@ -113,66 +113,6 @@ function takeCar(o){
   alertCity(2);notify('Bil övertagen · '+catalog[o.model].name);
 }
 
-const patrols=[{x:162,z:42,a:0,v:11,roam:0}];
-const patrolRoute=[[160,-80],[240,-80],[240,80],[160,80]].map(v=>point(...v));
-let wanted=0,remaining=0,closeTime=0,nextSiren=0;
-function resetAlert(){
-  wanted=remaining=closeTime=0;
-  patrols.splice(1);
-  Object.assign(patrols[0],{x:162,z:42,a:0,roam:0,next:0});
-}
-function alertCity(level){
-  if(duel)return;
-  wanted=clamp(max(level,wanted+(level===1&&wanted&&remaining<15?1:0)),1,3);
-  remaining=12+7*wanted;
-  for(let i=0;i<wanted;i++){
-    if(i===0&&dist(patrols[0],avatar)<65)continue;
-    const pos=nearestRoad(avatar),a=pos.x===avenue(pos.x)?0:PI/2;
-    const axis=a===0?'z':'x',lo=a===0?-240:-480;
-    let v=pos[axis]+(i===1?-1:1)*(32+i*13);
-    if(v<lo||v>240)v=2*pos[axis]-v;
-    pos[axis]=clamp(v,lo,240);
-    patrols[i]={...pos,a,roam:0,next:0};
-  }
-}
-function patrolStep(dt){
-  if(duel)return;
-  let nearest=Infinity;
-  for(const o of patrols){
-    const dest=wanted?avatar:patrolRoute[o.roam];
-    if(!wanted&&dist(o,dest)<4)o.roam=(o.roam+1)%patrolRoute.length;
-    const gap=dist(avatar,o);
-    nearest=min(nearest,gap);
-    if(!o.next||playTime>=o.next||!o.goal||dist(o,o.goal)<1.9){
-      const path=pathTo(o,dest);
-      o.goal=path.find(q=>dist(o,q)>3)||dest;
-      o.next=playTime+.38;
-    }
-    const a=atan2(o.goal.x-o.x,o.z-o.goal.z);
-    const bend=delta(o.a,a);
-    o.a+=clamp(bend,-dt*4,dt*4);
-    const top=wanted?min(18+wanted*4,6+gap*.58):11;
-    const speed=(abs(bend)>1.1?0:top)*max(.23,cos(bend));
-    const d=min(dt*speed,max(0,dist(o,o.goal)-.9));
-    const x=o.x+d*sin(o.a),z=o.z-d*cos(o.a);
-    if(!blocked(x,z,1.05)&&onLand({x,z})&&gap>3.1){o.x=x;o.z=z}
-    else if(gap>3.1)o.next=0;
-  }
-  if(!wanted)return;
-  remaining-=dt;
-  if(playTime>nextSiren&&nearest<55){
-    nextSiren=playTime+1.6;
-    tone(552,.32,.022);tone(730,.35,.024,'sine',.28);
-  }
-  closeTime=nearest<5&&abs(avatar.v)<2?closeTime+dt:0;
-  if(closeTime>2.6){
-    const fine=min(save.cash,50*wanted);
-    if(fine)transact(-fine,'Böter');
-    if(job?.route.heist)setJob(null);
-    avatar.v=0;resetAlert();persist();
-    notify('Stoppad av polisen · −'+cost(fine));
-  }else if(remaining<=0){resetAlert();notify('Jakten är över')}
-}
 function cityStep(dt){
   streetContacts();if(downUntil)return;
   for(const o of falling)if(playTime-o.at>45&&dist(o,avatar)>56){
@@ -190,18 +130,8 @@ function cityStep(dt){
     if(cleanDrive>=850){cleanDrive-=850;transact(45,'Skadefri körning');persist();notify('Skadefri körning · +45 S')}
   }
 }
-let patrolModel;
 function drawCityLife(list,c){
-  if(!patrolModel)patrolModel=patrolCar().upload(gl);
-  for(let o of patrols){
-    if(dist(o,avatar)>145||!inView(c,o.x,o.z))continue;
-    list.push([patrolModel,o.x,0,o.z,o.a]);
-    if(wanted){
-      const left=floor(playTime*5)%2;
-      const [x,z]=rotate(left?.32:-.32,0,o.a);
-      extras.box(o.x+x,1.683,o.z+z,.48,.126,.31,left?0x4abaff:0xff5970,5);
-    }
-  }
+  drawPursuit(list,c);
   for(let o of falling)if(dist(avatar,o)<114&&inView(c,o.x,o.z,14,16))
     list.push([tiltObject(o),o.x,.12,o.z,0]);
   for(let o of drivers)list.push([pedestrian(o.style,floor(playTime*9)%10),o.x,.1,o.z,o.a]);

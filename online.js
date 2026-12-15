@@ -38,7 +38,7 @@ const network={
     }
     const token=++this.seq;
     this.host=!code;this.code=code||uid();this.error='';this.state='joining';this.redraw();
-    const prefix='sambacoast-v3-';
+    const prefix='sambacoast-v4-';
     const fail=msg=>{if(token===this.seq)this.leave(msg)};
     this.waiting=setTimeout(()=>fail('Ingen kontakt. Prova ett annat nätverk.'),24000);
     try{
@@ -76,10 +76,10 @@ const network={
   sendState(){
     if(this.state!=='live'||this.link?.bufferSize>3)return;
     const {x,z,a,y,v,model,color}=avatar;
-    let packet={t:'move',x,z,a,y,v,model,color};
+    let packet={t:'move',x,z,a,y,v,model,color,toy:toyOut};
     if(this.host){
       packet.hour=save.hour;packet.cycle=save.cycle;
-      packet.cars=traffic.map(c=>[round(c.x*10),round(c.z*10),c.gone>playTime?1:0]);
+      packet.cars=traffic.map(c=>[round(c.x*10),round(c.z*10),c.gone?1:0,c.way,round(c.a*100)]);
     }
     this.send(packet);
   },
@@ -89,20 +89,21 @@ const network={
       let {x,z,a,y,v,model,color}=o;
       if(![x,z,a,y,v,model,color].every(Number.isFinite)||x< -595||x>489||abs(z)>442||
         !Number.isInteger(model)||model< -1||model>=catalog.length||!Number.isInteger(color)||color<0||color>=8)return;
-      let state={x,z,a,y:clamp(y,0,110),v:clamp(v,-18,75),model,color};
+      let state={x,z,a,toy:model===-1&&o.toy===true,y:clamp(y,0,110),v:clamp(v,-18,75),model,color};
       if(!friend||dist(friend,state)>14)friend={...state};
       friend.to=state;
       if(!this.host&&Number.isFinite(o.hour)){
         save.hour=clamp(o.hour,0,23.999);if(['day','night','auto'].includes(o.cycle))save.cycle=o.cycle;
         if(Array.isArray(o.cars)&&o.cars.length===traffic.length)o.cars.forEach((v,i)=>{
-          if(Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(n)&&abs(n)<4900)){
+          if(Array.isArray(v)&&v.length===5&&Number.isInteger(v[3])&&v[3]>=0&&v[3]<traffic[i].path.length&&v.every(n=>Number.isFinite(n)&&abs(n)<4900)){
             traffic[i].x=v[0]/10;traffic[i].z=v[1]/10;
+            traffic[i].way=v[3];traffic[i].a=v[4]/100;
             traffic[i].hiddenByHost=!!v[2];
           }
         });
       }
     }else if(o.t==='ride'&&this.host&&Number.isInteger(o.i)&&traffic[o.i]&&friend&&dist(traffic[o.i],friend)<12){
-      traffic[o.i].gone=playTime+28;
+      traffic[o.i].gone=Infinity;
     }else if(o.t==='post'){
       if(typeof o.text!=='string'||typeof o.id!=='string'||!/^[A-Z2-9]{8}$/.test(o.id))return;
       if(roomPosts.some(p=>p.id===o.id))return;
@@ -128,7 +129,7 @@ const network={
     if(!friend)return;
     let t=friend.to,e=1-exp(-dt*17);
     for(let k of ['x','z','y','v'])friend[k]=mix(friend[k],t[k],e);
-    friend.a+=delta(friend.a,t.a)*e;friend.model=t.model;friend.color=t.color;
+    friend.a+=delta(friend.a,t.a)*e;friend.model=t.model;friend.color=t.color;friend.toy=t.toy;
   }
 };
 window.addEventListener('pagehide',()=>network.leave());

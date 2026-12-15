@@ -15,7 +15,7 @@ const gl=new Proxy({}, {get(o,name){
 const ref=id=>nodes[id]??=( {id,value:'',dataset:{},style:{},firstElementChild:{style:{}},classList:{add(){},remove(){},toggle(){}},addEventListener(){},append(){},replaceChildren(){},getContext:()=>gl,toDataURL:()=>'data:image/jpeg;base64,aa',getBoundingClientRect:()=>({width:200,height:200,top:0,left:0})});
 const ctx=vm.createContext({document:{getElementById:ref,querySelectorAll:()=>[],createElement:()=>ref('tmp'),body:ref('body'),addEventListener(){}},localStorage:{getItem:k=>local[k],setItem:(k,v)=>local[k]=v},navigator:{maxTouchPoints:3},devicePixelRatio:2,innerWidth:1024,innerHeight:768,matchMedia:()=>({matches:true}),crypto,atob,btoa,BroadcastChannel,console,performance,setTimeout,clearTimeout,addEventListener(){},requestAnimationFrame:f=>loop=f,assert});
 ctx.window=ctx;
-for(let file of ['engine.js','software.js','models.js','world.js','harbor.js','rides.js','citylife.js','menu.js','online.js','ui.js','game.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});
+for(let file of ['engine.js','software.js','models.js','world.js','harbor.js','rides.js','citylife.js','pursuit.js','menu.js','online.js','ui.js','game.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});
 let doIt=code=>vm.runInContext(code,ctx);
 doIt('start();frame(performance.now()+40)');return doIt
 }
@@ -147,7 +147,7 @@ play(`
     assert(!blocked(x,z,.3),label+' blocked');
   }
   for(const v of venues) {
-    for(let i=265;i<=276;i+=.3)assert(!blocked(v.x,i,.34),'Door blocked '+v.name);
+    for(let i=v.entry.z;i<=v.z+1;i+=.3)assert(!blocked(v.x,i,.34),'Door blocked '+v.name);
   }
   for(let [x,z,i] of [[-414,-276,7],[318,103,6],[251,32,5],[-358,40,3]]){
     const id=landingSpots.findIndex(([,a,b])=>a===x&&b===z);
@@ -168,10 +168,13 @@ play(`
   summon();avatar.model=0;
   for(let r of heists){
     setJob(routes.indexOf(r));
-    Object.assign(avatar,r.points[0]);stepJob();
-    assert(puzzle);assert.equal(app,'prism');
-    for(let s of puzzle.pattern)selectShape(s);
-    assert.equal(job.stage,1);assert(wanted);
+    Object.assign(avatar,r.points[0]);stepJob();assert.equal(job.stage,0);
+    toggleCar();Object.assign(avatar,{x:r.place.x,z:r.place.z,model:-1});
+    const old=save.cash;
+    toggleWater();assert(waterRun);assert(toyOut);
+    draw(playTime);simulate(9.9);assert.equal(job.stage,0);assert.equal(old,save.cash);
+    simulate(.1);assert(!waterRun);assert.equal(old+payout(r.place),save.cash);
+    assert.equal(job.stage,1);assert(wanted);summon();
     for(let t of r.points.slice(1)){
       assert(!blocked(t.x,t.z,1.3));Object.assign(avatar,t);stepJob();
     }
@@ -183,8 +186,11 @@ play(`
   assert.equal(insidePlace(),bank);interact();assert.equal(app,'venue');
   const before=save.cash;menuAction('deposit');assert.equal(save.cash,before-50);
   menuAction('withdraw');assert.equal(save.cash,before);menuAction('mini');
-  for(const k of puzzle.pattern)selectShape(k);
-  assert(save.cash>before&&wanted>0);resetAlert();
+  assert(waterRun);assert.equal(app,'');simulate(1.25);
+  Object.assign(avatar,bank.entry);simulate(.05);assert(!waterRun);assert.equal(save.cash,before);
+  avatar.z=bank.z;toggleWater();simulate(9.99);assert.equal(save.cash,before);simulate(.02);
+  assert.equal(save.cash,before+340);assert.equal(wanted,3);
+  toggleWater();assert(!waterRun);resetAlert();
   phone('clock');menuAction('cycle','1',1);step(.1);assert.equal(save.hour,12);
   menuAction('cycle','2',2);step(.1);assert.equal(save.hour,22);
   phone('');travel(0);assert(!driving());
@@ -260,3 +266,65 @@ async function windowTest(){
   }finally{a('network.leave()');b('network.leave()')}
 }
 windowTest().catch(e=>{console.error(e);process.exitCode=1});
+
+// Full simulation with a persistent fleet, including all six alert levels.
+play(`
+  resetAlert();phone('');held.clear();
+  assert(new Set(venues.map(v=>district(v))).size>=5);
+  for(const v of venues){
+    travel(landingSpots.findIndex(q=>q[0]===v.name));
+    held.add('w');simulate(1.95);held.clear();simulate(.05);
+    assert.equal(insidePlace(),v,'Entry '+v.name);
+  }
+  phone('map');
+  const pin=venues[1].entry;
+  $('bigMap').onclick({currentTarget:$('bigMap'),clientX:200*((pin.x+102)/918+.5),clientY:200*(pin.z/918+.5)});
+  assert.equal(wp,pin);
+  const coords=()=>JSON.stringify([...patrols,...flyers,...traffic].map(o=>[o.x,o.z,o.a]));
+  const beforePolice=coords();
+  for(let [kind,level] of [[1,1],[2,2],[3,3],[4,2],[5,2],[6,3]]){
+    resetAlert();alertCity(kind);assert.equal(wanted,level);
+    assert.equal(coords(),beforePolice);
+  }
+  resetAlert();
+  for(let level of [3,4,5,5,6]){
+    alertCity(6);assert.equal(wanted,level);
+    assert.equal(flyers.filter(o=>o.active).length,level===6?2:level>=4?1:0);
+    assert.equal(patrols.filter(o=>o.active&&o.heavy).length,max(0,level-4));
+  }
+  assert.equal(coords(),beforePolice);
+  assert.equal(patrols.filter(o=>o.active&&!o.heavy).length,7);
+  for(const item of [patrolCar(true),patrolCar(false),seatedOfficer(),armoredCrawler(),rotor(),coastHelicopter()])
+    assert(item.data.every(Number.isFinite));
+  const fleetObjects=[...patrols,...flyers,...traffic];
+  let prev=fleetObjects.map(o=>point(o.x,o.z));
+  const origin=flyers[0].x;
+  for(let k=0;k<180;k++){
+    step(1/120);
+    fleetObjects.forEach((o,i)=>{
+      assert(dist(prev[i],o)<.6,'Vehicle jumped');
+      prev[i].x=o.x;prev[i].z=o.z;
+    });
+  }
+  assert(flyers[0].y>5&&flyers[0].x!==origin);
+  hud(getView(),100000);assert.equal($('heatStars').textContent,'★★★★★★');
+  resetAlert();assert.equal(wanted,0);
+  // Watch a full response on foot, from the curb into the shop.
+  Object.assign(avatar,{x:bank.x,z:bank.z,model:-1,v:0});
+  Object.assign(patrols[0],{x:bank.x,z:0,a:PI/2,v:0,officer:null});
+  const baseline=save.cash;
+  alertCity(6);
+  let outside=false,inside=false;
+  for(let k=0;k<1500&&wanted;k++){
+    step(1/120);
+    if(officers.some(n=>n.phase==='exit'))outside=true;
+    if(officers.some(n=>insidePlace(n)===bank&&n.phase==='chase'))inside=true;
+  }
+  assert(outside&&inside,'Officer never passed through the door');
+  assert.equal(wanted,0);assert.equal(save.cash,max(baseline-150,0));
+  for(const car of traffic)for(const [i,p] of car.path.entries()){
+    const next=car.path[(i+1)%car.path.length];
+    assert(onRoad(p)&&onRoad(point((p.x+next.x)/2,(p.z+next.z)/2)));
+  }
+  console.log('Six stars, patrol continuity, officers on foot, street loops and GPS passed.');
+`);

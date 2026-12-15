@@ -1,6 +1,61 @@
-const pageNames={talk:'Samtal',venue:'På plats',prism:'Prismat',vital:'Hälsa & butik'};
-const puzzleIcons=['◆','●','▲','■'];
-let puzzle=null,dialogue=null;
+const pageNames={talk:'Samtal',venue:'På plats',vital:'Hälsa & butik'};
+let toyOut=false,waterRun=null,dialogue=null;
+const canSplash=v=>v&&v.type!=='garage'&&v.type!=='club';
+const payout=v=>v.type==='bank'?340:v.type==='gem'?235:135;
+function stowToy(){
+  toyOut=false;waterRun=null;
+}
+function toggleWater(){
+  if(!started||duel||photoMode||downUntil||entry||driving()||atSea(avatar))return;
+  if(waterRun){stowToy();notify('Kupp avbruten');return}
+  const v=insidePlace();
+  if(canSplash(v)){
+    if(v.until>playTime){stowToy();return notify('Nästa kupp här om '+Math.ceil(v.until-playTime)+' s')}
+    if(job?.route.heist&&job.stage===0&&job.route.place!==v)
+      return notify('Gå till '+job.route.place.name+' för den valda kuppen');
+    waterRun={place:v,time:10,amount:payout(v),mission:job?.route.place===v&&job.stage===0?job:null};
+    danceUntil=0;toyOut=true;phone('');tone(596,.15);
+  }else{
+    toyOut=!toyOut;tone(toyOut?690:370,.1);
+    if(toyOut)notify('Vattenpistol · tryck igen inne i en butik');
+  }
+}
+function tickWater(dt){
+  if(!toyOut)return;
+  if(driving()||atSea(avatar)||duel||downUntil){stowToy();return}
+  const run=waterRun;
+  if(!run)return;
+  if(insidePlace()!==run.place){stowToy();notify('Du lämnade lokalen · kuppen avbröts');return}
+  const before=Math.ceil(run.time);
+  run.time=max(0,run.time-dt);
+  if(run.time>1e-7){
+    if(before!==Math.ceil(run.time))tone(460+(10-before)*32,.08,.028);
+    return;
+  }
+  const {place,mission,amount}=run;
+  stowToy();
+  place.until=playTime+150;
+  transact(amount,'Vattenkupp · '+place.name);
+  if(mission&&mission===job){mission.stage=1;mission.elapsed=0}
+  alertCity(place.type==='bank'?6:place.type==='gem'?5:4);
+  persist();tone(860,.14);tone(1190,.2,.04,'sine',.09);
+  notify('+'+cost(amount)+'  ·  '+(mission?'Ta ett fordon och följ portarna':'Kupp klar'));
+}
+function updateWaterHud(){
+  const v=insidePlace(),show=!duel&&!driving()&&!entry&&!downUntil&&!atSea(avatar);
+  const el=$('water');
+  el.hidden=!show;$('countdown').hidden=!waterRun;
+  if(!show)return;
+  const action=waterRun?'Avbryt kupp':canSplash(v)&&!(v.until>playTime)?'Vattenkupp':toyOut?'Lägg undan':'Vattenpistol';
+  if($('waterText').textContent!==action)$('waterText').textContent=action;
+  el.classList.toggle('on',toyOut);
+  if(waterRun){
+    const t=waterRun.time;
+    $('runName').textContent=waterRun.place.name+'  ·  +'+cost(waterRun.amount);
+    $('runSec').textContent=Math.ceil(t)+' s';
+    $('runFill').style.transform='scaleX('+(1-t/10)+')';
+  }
+}
 const locals=[
   ['Bia','Konstnär','Jag målar helst när himlen är rosa. Kolla in husen i Bairro Alto.'],
   ['Leo','Surfare','Vågorna är lugna vid östra bryggan. Har du provat att simma ut?'],
@@ -20,7 +75,7 @@ function nearbyPerson(){
   return o;
 }
 function actionLabel(){
-  if(duel||entry||downUntil)return '';
+  if(duel||entry||downUntil||waterRun)return '';
   const v=insidePlace();
   if(v&&!driving())return v.name;
   if(avatar.model>=0)return '';
@@ -31,7 +86,7 @@ function actionLabel(){
   return '';
 }
 function interact(){
-  if(app||entry||duel||downUntil||photoMode||!started||driving())return;
+  if(app||entry||duel||downUntil||waterRun||photoMode||!started||driving())return;
   if(insidePlace())return phone('venue');
   dialogue=nearbyPerson();
   if(dialogue)return phone('talk');
@@ -43,37 +98,6 @@ function talkPage(){
   const [name,work,line]=n.name?[n.name,n.job,n.line]:locals[n.style];
   const mission=[3,2,6,1,3,7][n.style%6];
   return card(name+' · '+work,para(line)+btn('Visa '+routes[mission].title,'offer:'+mission,'wide primary')+btn('Vi ses!','resume','wide'));
-}
-function dNearGoal(){return job&&job.stage===0&&dist(avatar,job.route.points[0])<9.6}
-function beginPuzzle(j=null,place=null){
-  if(duel||!j&&!place)return;
-  const length=place?4:4+j.route.k;
-  puzzle={j,place,index:0,pattern:Array.from({length},()=>floor(Math.random()*4))};
-  phone('prism');
-}
-function prismPage(){
-  if(!puzzle)return '';
-  const {index,pattern,place,j}=puzzle;
-  return card(place?.name||j.route.title,para('Välj formerna från vänster till höger. Vid fel börjar följden om.')+
-    '<div class="symbols">'+pattern.map((v,k)=>'<b class="'+(k<index?'ok':k===index?'next':'')+'">'+puzzleIcons[v]+'</b>').join('')+'</div>'+
-    '<div class="tiles">'+puzzleIcons.map((s,i)=>btn(s,'symbol:'+i)).join('')+'</div>')+btn('Avbryt','abort','wide');
-}
-function selectShape(i){
-  if(!puzzle||app!=='prism')return;
-  let {pattern,index,place,j}=puzzle;
-  if(pattern[index]!==i){puzzle.index=0;tone(123,.19);phone('prism');return}
-  tone(450+index*87,.14);
-  if(++puzzle.index<pattern.length)return phone('prism');
-  puzzle=null;phone('');
-  if(j&&j===job){
-    j.solved=true;j.declined=false;stepJob();alertCity(2);
-    notify('Prismat klart · kör till nästa port');
-  }else if(place&&insidePlace()===place){
-    const amount=place.type==='bank'?340:place.type==='gem'?235:135;
-    place.until=playTime+150;
-    transact(amount,'Kupp · '+place.name);alertCity(2);persist();
-    notify('Kupp klar · +'+cost(amount));
-  }
 }
 function clockPage(){
   return '<div class="clockface '+(save.hour<6||save.hour>=18?'moon':'')+'"><small>COSTA AZUL</small><strong id="watch">'+timeText()+'</strong><span>Speltid</span></div>'+
@@ -121,18 +145,18 @@ function placePage(){
   };
   return card(v.name,para('Kontanter · '+cost(save.cash))+buttons[v.type])+
     (v.type==='garage'||v.type==='club'?'':v.until>playTime?para('Nästa kupp om '+Math.ceil(v.until-playTime)+' s'):
-    card('Minikupp',para('Klara symbolpusslet för en belöning och en polisjakt.')+btn('Acceptera kupp','mini','wide')))+btn('Tillbaka','resume','wide');
+    card('Vattenkupp · +'+cost(payout(v)),para('Stanna i lokalen i 10 sekunder när du har tagit fram vattenpistolen. Sedan får du pengarna och polisen börjar jaga dig.')+btn('Ta fram vattenpistolen','mini','wide primary')))+btn('Tillbaka','resume','wide');
 }
 function showJobs(capers){
   const cards=routes.map((r,i)=>{
     if(!!r.heist!==capers)return '';
     const done=save.done.includes(i),active=job?.i===i;
-    return card((done?'✓ ':'')+r.title,para(r.desc)+para(cost(done?round(r.pay*.5):r.pay)+(r.limit?'  ·  '+r.limit+' s':'')+
+    return card((done?'✓ ':'')+r.title,para((r.heist?r.place.name+' · ':'')+r.desc)+para(cost(done?round(r.pay*.5):r.pay)+(r.limit?'  ·  '+r.limit+' s':'')+
       (save.best[i]?'  ·  Rekord '+save.best[i].toFixed(1)+' s':''))+
       btn(active?'Fortsätt':done?'Spela igen':'Tacka ja','job:'+i,active?'':'primary'),active);
   }).join('');
   return '<h2>'+(capers?'Kupper · '+(save.done.length-tourDone())+' / '+heists.length:'Turnén · '+tourDone()+' / '+tourCount)+'</h2>'+
-    para(capers?'Kör till första porten, lös symbolpusslet och nå målet i tid.':'Välj själv när du vill börja. Varje slutfört uppdrag ger pengar.')+
+    para(capers?'Gå in i lokalen och ta fram vattenpistolen. Efter 10 s får du pengar. Följ sedan portarna med bil eller motorcykel för en extra belöning.':'Välj själv när du vill börja. Varje slutfört uppdrag ger pengar.')+
     (job?btn('Avbryt '+job.route.title,'stop','wide')+'<br><br>':'')+cards;
 }
 function menuAction(op,value,i){
@@ -140,8 +164,6 @@ function menuAction(op,value,i){
   switch(op){
     case 'trip':replenishRides();travel(i);return true;
     case 'offer':phone('missions');$('inside').querySelector('[data-do="job:'+i+'"]')?.scrollIntoView({block:'center'});return true;
-    case 'abort':if(puzzle?.j)setJob(null);puzzle=null;phone('');return true;
-    case 'symbol':selectShape(i);return true;
     case 'cycle':
       if(network.state==='live'&&!network.host){notify('Värden styr tiden');return true}
       save.cycle=['auto','day','night'][i];
@@ -149,7 +171,7 @@ function menuAction(op,value,i){
       break;
     case 'repair':repair();phone('car');return true;
     case 'mini':
-      if(place&&!(place.until>playTime)&&!driving())beginPuzzle(null,place);
+      if(app==='venue'&&canSplash(place)&&!driving())toggleWater();
       return true;
     case 'deposit':case 'withdraw':case 'food':case 'juice':case 'gem':case 'sell':case 'dance':case 'rest':case 'upgrade':case 'stripe':{
       if(!place||app!=='venue'||duel)return true;

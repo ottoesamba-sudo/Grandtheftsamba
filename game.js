@@ -38,7 +38,9 @@ function pedestrian(style,step){
 }
 const leadMesh=new Mesh(),partnerMesh=new Mesh();
 function animated(o,style){
-  const mesh=o===avatar?leadMesh:partnerMesh,rig=getRig(style,true);
+  const mesh=o===avatar?leadMesh:partnerMesh,hasToy=o===avatar?toyOut:o.toy;
+  const rig=hasToy?(toyRig??=character(0,true,true)):getRig(style,true);
+  if(mesh.toy!==hasToy){mesh.toy=hasToy;mesh.still=-1}
   const swim=atSea(o),dance=o===avatar&&danceUntil>playTime;
   const speed=dance?6:abs(o.v),cycle=dance?playTime*9:o===avatar?o.step:playTime*min(11.9,speed*2.48);
   if(!speed&&!o.y&&!swim&&mesh.still===style)return mesh;
@@ -54,7 +56,7 @@ function circle(b,p,y,r,w,color){
   }
 }
 const rideModels=new Map(),damagedBody=new Mesh(),nearPeople=new Map();
-let lastDamage='';
+let lastDamage='',toyRig;
 function bodyFor(o,riding,full=true){
   if(o.model>=5){
     let key=o.model*100+o.color*2+Number(riding);
@@ -142,6 +144,13 @@ function drawActors(c=getView()){
   if(!downUntil||!burst)renderPlayer(p);
   if(friend&&dist(p,friend)<reach&&inView(c,friend.x,friend.z,6,friend.y+3))renderPlayer(friend,3);
   drawCityLife(list,c);drawWildlife(list);effects();
+  if(toyOut&&!downUntil&&!driving()){
+    for(let i=0;i<8;i++){
+      const t=(playTime*1.3+i/8)%1,[x,z]=rotate(.25+sin(i*7+t*2)*t*.19,-1.02-t*.92,p.a);
+      const size=.026+.028*t;
+      extras.oval(p.x+x,1.4+p.y+.53*t-1.6*t*t,p.z+z,size,size*1.28,size,i%3?0x4deaff:0xe9fffa,5,5);
+    }
+  }
   if(entry&&entry.o.model<5){
     const {o,sign}=entry,a=o.a,pt=rotate(sign*1.04,-.76,a),q=rotate(sign*(1.04+sin(PI*entry.t)*1.06),.42,a);
     const door=(v,y)=>[o.x+v[0],y,o.z+v[1]];
@@ -177,8 +186,10 @@ function getView(){
     return camera([237.7,1.8,47.9],[240.7,2.1,42],aspect,aspect>1.75?.83:.89);
   }
   let car=driving(),h=plane()?p.y+1.6:boat()?.84:atSea(p)?-.18:car?1.06:1.28+p.y*.41;
-  let dir=[sin(camYaw),0,-cos(camYaw)],distance=(plane()?15:car?7.4+abs(p.v)*.036:4.18)*zoom*(aspect<.94?1.24:1);
-  let dy=(plane()?5+p.y*.036:car?2.03:.84)+camPitch*distance;
+  // A light shoulder view exposes the character's hand during the timer.
+  const shift=waterRun ? .54*min(1,(10-waterRun.time)*2.5,waterRun.time*2.5) : 0;
+  let dir=[sin(camYaw+shift),0,-cos(camYaw+shift)],distance=(plane()?15:car?7.4+abs(p.v)*.036:4.18-shift*1.35)*zoom*(aspect<.94?1.24:1);
+  let dy=(plane()?5+p.y*.036:car?2.03:.84-shift*.45)+camPitch*distance;
   let from=[p.x,h,p.z],aim=add(from,dir.map(v=>v*(car?3.5:1.7)));
   aim[1]-=camPitch*2;
   let eye=add(from,[-dir[0]*distance,dy,-dir[2]*distance]);
@@ -248,8 +259,15 @@ function hud(c,now){
   $('shop').hidden=!canShop();
   const hint=actionLabel();
   $('interact').hidden=!hint||canShop();$('interact').textContent=hint;
+  updateWaterHud();
   $('wanted').hidden=!wanted;
-  if(wanted)$('wanted').textContent='POLIS  '+['','I','II','III'][wanted]+'  ·  '+Math.ceil(remaining)+' s';
+  if(wanted){
+    $('heatStars').textContent='★'.repeat(wanted)+'☆'.repeat(6-wanted);
+    $('wanted').ariaLabel='Efterlyst · '+wanted+' av 6 stjärnor';
+    $('heatHint').textContent=closeTime>0?'Stoppas · '+Math.ceil(max(0,1.8-closeTime))+' s':
+      remaining<8?'Avtar':['','Patrull','Förstärkning','Biljakt','Helikopter','Militär','Maxnivå'][wanted];
+    $('wanted').classList.toggle('critical',wanted>=5);
+  }
   $('condition').textContent=car?(plane()?'Höjd '+round(p.y)+' m · ':'')+catalog[p.model].name+' · '+round(condition())+' %':'Ork · '+round(stamina)+' %';
   $('condition').classList.toggle('low',car&&condition()<35);
   $('hurt').style.opacity=String(clamp((1-save.hp/100)*.53+max(0,1-(playTime-redAt))*.44,0,1));
@@ -270,7 +288,7 @@ function hud(c,now){
   if(car)$('rpm').firstElementChild.style.width=clamp(v/catalog[p.model].speed*100,0,100)+'%';
   if(wasDriving!==car){
     wasDriving=car;
-    $('keys').textContent=car?'WASD  Kör  ·  E  Gå ur  ·  Mellanslag  Bromsa  ·  ← →  Kamera  ·  R  Radio  ·  P  Mobil':'WASD  Gå   ·   E  Kliv in   ·   Skift  Spring   ·   F  Interagera   ·   H  Medkit   ·   P  Mobil';
+    $('keys').textContent=car?'WASD  Kör  ·  E  Gå ur  ·  Mellanslag  Bromsa  ·  ← →  Kamera  ·  R  Radio  ·  P  Mobil':'WASD  Gå   ·   E  Kliv in   ·   Skift  Spring   ·   F  Interagera   ·   Q  Vattenpistol   ·   H  Medkit   ·   P  Mobil';
     $('enter').innerHTML=icon(car?'door':'car');$('enter').ariaLabel=car?'Gå ur':'Kliv in';
     $('hand').innerHTML=icon(car?'drift':'jump');$('hand').ariaLabel=car?'Handbroms':'Hoppa';
     $('gas').hidden=$('brake').hidden=!car;
@@ -341,7 +359,7 @@ function start(multi=false){
   if(multi)phone('online');else notify(job?'Följ de gröna portarna':'Välj uppdrag i mobilen');
 }
 $('kit').onclick=kitAction;$('shop').onclick=openVital;
-$('interact').onclick=interact;
+$('interact').onclick=interact;$('water').onclick=toggleWater;
 $('condition').onclick=()=>{if(driving())phone('car')};
 $('play').onclick=()=>start();$('multi').onclick=()=>start(true);
 $('help').onclick=()=>phone('guide');$('device').onclick=()=>phone('home');
@@ -363,6 +381,7 @@ onkeydown=e=>{
   if(photoMode){if(k==='enter')shoot();return}
   if(k===' '||k.startsWith('arrow'))e.preventDefault();
   if(!e.repeat){
+    if(k==='q')return toggleWater();
     if(k==='f')return interact();
     if(k==='r'&&driving())return phone('radio');
     if(k==='h')return kitAction();

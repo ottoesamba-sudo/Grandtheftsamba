@@ -36,6 +36,14 @@ const cost=x=>x.toLocaleString('sv-SE')+' S';
 function notify(s,ms=2800){
   $('toast').textContent=s;$('toast').hidden=false;toastEnd=performance.now()+ms;
 }
+const placeMarks={
+  bank:['$','Bank','#167262'],gem:['◆','Smycken','#96521c'],food:['M','Mat','#ba412d'],
+  juice:['J','Juice','#378035'],club:['♫','Klubb','#94369d'],garage:['V','Verkstad','#325eac'],house:['⌂','Villa','#675282']
+};
+function mapKey(){
+  return '<div class="mapLegend">'+Object.values(placeMarks).map(([m,title,c])=>
+    '<span><i style="background:'+c+'">'+m+'</i>'+title+'</span>').join('')+'</div>';
+}
 function drawMap(el,big){
   let g=el.getContext('2d'),n=el.width,k=n/(big?918:205);
   let p=big?point(-102,0):avatar;
@@ -71,8 +79,28 @@ function drawMap(el,big){
     dotAt(s,'#008166',big?9:10);
     g.fillStyle='#b4ffdf';g.fillRect(s.x-a,s.z-a*.27,2*a,a*.54);g.fillRect(s.x-a*.27,s.z-a,a*.54,2*a);
   }
-  for(let o of patrols)dotAt(o,'#599aff',5);
+  for(let o of patrols)if(o.active||!o.heavy)dotAt(o,o.heavy?'#aab862':o.active?'#ff5366':'#599aff',o.heavy?6:4);
+  for(let o of flyers)if(o.y>1){
+    dotAt(o,'#f2edfc',8);
+    g.strokeStyle='#4b457a';g.lineWidth=big?3.2:1.75;
+    const r=big?7:4;
+    g.beginPath();g.moveTo(o.x-r,o.z-r);g.lineTo(o.x+r,o.z+r);g.moveTo(o.x-r,o.z+r);g.lineTo(o.x+r,o.z-r);g.stroke();
+  }
+  for(let o of officers)if(o.phase==='chase')dotAt(o,'#79d4ff',3.3);
   for(let o of parked)if(o.model>=5)dotAt(o,'#ffc399',5);
+  // Draw at a fixed display size on the large map. The same badges are
+  // used in the map key and on the rotating player's local radar.
+  const radius=big?17:9;
+  for(const v of venues){
+    if(!big&&dist(v,p)>120)continue;
+    const [glyph,,color]=placeMarks[v.type];
+    const loc=v.entry;
+    g.beginPath();g.arc(loc.x,loc.z,radius,0,tau);
+    g.fillStyle=color;g.fill();g.lineWidth=big?2.75:1.55;g.strokeStyle='#e3f7ff';g.stroke();
+    g.textAlign='center';g.textBaseline='middle';g.fillStyle='white';
+    g.font='900 '+(big?21:12)+'px Arial,sans-serif';
+    g.fillText(glyph,loc.x,loc.z+.65);
+  }
   if(personal)dotAt(personal,'#a69bff');
   if(friend)dotAt(friend,'#ff9348',7);
   if(target())dotAt(target(),'#76ffce',8);
@@ -145,10 +173,6 @@ function kitAction(){
 
 function phone(page){
   if(downUntil&&page)return;
-  if(app==='prism'&&page!=='prism'&&puzzle){
-    if(puzzle.j)puzzle.j.declined=true;
-    puzzle=null;
-  }
   if(app==='feed'&&$('caption'))draft=$('caption').value;
   app=page;resetInput();$('overlay').hidden=!app;
   paused=app==='pause';
@@ -173,7 +197,6 @@ function phone(page){
     case 'clock':html=clockPage();break;
     case 'talk':html=talkPage();break;
     case 'venue':html=placePage();break;
-    case 'prism':html=prismPage();break;
     case 'vital':html=vitalPage();break;
     case 'guide':
       html=card('Välkommen till Costa Azul',para('Välj Uppdrag eller Kupper och tacka ja för att börja. Du kan också köra fritt. Resor tar dig till fordon och butiker. Dina framsteg sparas på den här enheten.'))+
@@ -181,14 +204,15 @@ function phone(page){
         card('Fordon',para('Välj Resor och gå fram till ett fordon. Använd dörrknappen eller E. Ett flygplan lyfter när du håller gasen intryckt. Bromsa över land för att gå ner. Båtar finns vid bryggan.'))+
         card('Verkstad och radio',para('Tryck på fordonets skick för att reparera. Gå in på Oficina 77 för uppgraderingar. Välj en station i Radio när du kör.'))+
         card('I stan',para('Gå in genom en öppen entré och tryck på platsens namn. Prata med personer via F eller pratknappen. Banken tar emot insättningar. Bossa har dansgolv och juice.'))+
-        card('Polis',para('Bilövertaganden, kuppuppdrag och skadegörelse kan leda till en jakt och böter.'))+
+        card('Vattenkupp',para('Gå in i en butik eller bank till fots och tryck på Vattenkupp eller Q. Håll dig i lokalen i 10 sekunder för att få pengarna. Om du lämnar lokalen avbryts kuppen.'))+
+        card('Polis',para('Gula stjärnor visar hur intensiv jakten är. Flera händelser under samma jakt höjer nivån. Från fyra stjärnor ansluter en helikopter och från fem kommer militärens bandfordon.'))+
         card('Pekskärm',para('Styr med vänster tumme. Håll den gröna pedalen för gas. Bromsa och håll kvar för att backa. Handbromsen hjälper i snäva svängar. Stanna och tryck på dörren för att gå ur. Dra över spelvärlden för att se dig omkring.'))+
         card('Till fots',para('Använd styrspaken för att springa. Du kan simma vid stranden eller gå till en parkerad bil och trycka på dörren.'))+
         card('Tangentbord',para('WASD styr. Vänster- och högerpil vrider kameran. Mellanslag är handbroms eller hopp. Skift gör att du springer. Dra för att rotera kameran. E byter färdsätt, M öppnar kartan, P öppnar mobilen och Esc pausar.'));break;
     case 'map':
-      html='<canvas id="bigMap" width="640" height="640"></canvas>'+
+      html='<canvas id="bigMap" width="640" height="640"></canvas>'+mapKey()+
         btn(icon('kit')+' Närmaste butik · '+round(dist(avatar,nearestShop()))+' m','shopGPS','primary wide')+
-        para('Grönt plus • Vital medkits\nTryck på kartan eller välj en plats för att sätta ett mål. Det avbryter ditt pågående uppdrag.')+
+        para('Grönt plus • Vital medkits\nTryck på en symbol för GPS till entrén. Tryck på kartan för att välja ett eget mål. Det avbryter ditt pågående uppdrag.')+
         para('Gul • Solmärken '+save.found.length+'/12\nLila • Egen bil     Orange • Vän')+
         (wp?btn('Ta bort mål','clear'): '')+locations.map(([s],i)=>btn(s,'nav:'+i)).join('');break;
     case 'missions':case 'heists':html=showJobs(page==='heists');break;
@@ -223,14 +247,18 @@ function phone(page){
     drawMap($('bigMap'),true);
     $('bigMap').onclick=e=>{
       let r=e.currentTarget.getBoundingClientRect();
-      navigate(point(clamp(((e.clientX-r.left)/r.width-.5)*918-102,-528,344),clamp(((e.clientY-r.top)/r.height-.5)*918,-325,325)));
+      const tap=point(((e.clientX-r.left)/r.width-.5)*918-102,((e.clientY-r.top)/r.height-.5)*918);
+      const nearest=venues.reduce((a,v)=>dist(v.entry,tap)<dist(a.entry,tap)?v:a);
+      navigate(dist(tap,nearest.entry)<max(21,918/r.width*12)?nearest.entry:point(clamp(tap.x,-528,350),clamp(tap.z,-325,325)));
     };
   }
   if(page==='feed'){$('caption').value=draft;renderPosts()}
 }
 function navigate(pos){
-  if(duel)return notify('Slutför loppet först');
-  setJob(null);wp=pos;phone('');notify('GPS aktiverad');
+  if(duel||waterRun)return notify('Slutför loppet eller kuppen först');
+  setJob(null);wp=pos;phone('');
+  const place=venues.find(v=>v.entry===pos);
+  notify(place?'GPS · '+place.name:'GPS aktiverad');
 }
 function postNow(){
   let text=$('caption').value.trim().slice(0,160);
@@ -248,6 +276,7 @@ $('inside').onclick=async e=>{
   let el=e.target.closest('button[data-do]');if(!el)return;
   let [op,value]=el.dataset.do.split(':'),i=Number(value);
   if(apps[op])return phone(op);
+  if(waterRun&&['get','reset','job','stop','quit','nav','shopGPS','trip'].includes(op))return notify('Avbryt kuppen först');
   if(duel&&['get','reset','job','stop','clear','paint'].includes(op))return notify('Slutför loppet först');
   if(menuAction(op,value,i))return;
   switch(op){
@@ -257,11 +286,11 @@ $('inside').onclick=async e=>{
     case 'resume':return phone('');
     case 'quit':network.leave();started=false;phone('');$('splash').hidden=false;persist();return;
     case 'job':
-      if(job?.i!==i)setJob(i);else job.declined=false;
+      if(job?.i!==i)setJob(i);
       phone('');return notify('Uppdrag valt · '+routes[i].title);
     case 'stop':setJob(null);return phone('');
     case 'clear':wp=null;return phone('');
-    case 'nav':return navigate(point(...locations[i].slice(1)));
+    case 'nav':return navigate(venues.find(v=>v.name===locations[i][0])?.entry||point(...locations[i].slice(1)));
     case 'paint':save.colors[save.model]=i;if(driving()&&!avatar.loan)avatar.color=i;if(personal)personal.color=i;break;
     case 'get':
       if(avatar.y>1||entry)return notify('Landa först');

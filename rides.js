@@ -3,7 +3,7 @@ let collisionSide=0;
 const pool=p=>!driving()&&atSea(p);
 const sizeOf=m=>m===7?[5.18,3.8]:m===6?[1.21,3.07]:m===5?[.34,1.08]:[1.02,2.24];
 function vehicleContact(x,z,r,o){
-  const [w,d]=sizeOf(o.model),c=cos(o.a),s=sin(o.a);
+  const [w,d]=o.heavy?[1.59,2.78]:sizeOf(o.model),c=cos(o.a),s=sin(o.a);
   const a=abs((x-o.x)*c+(z-o.z)*s),b=abs((z-o.z)*c-(x-o.x)*s);
   if(o.model===7)return (a<.92+r&&b<d+r)||(a<w+r&&b<.87+r);
   return max(0,a-w)**2+max(0,b-d)**2<r*r;
@@ -75,9 +75,11 @@ function moveBody(p,dx,dz,dt){
 function beginEntry(){
   if(downUntil||entry||app||duel||photoMode||!started)return;
   if(driving())return toggleCar();
+  if(waterRun)return notify("Avbryt kuppen först");
   const o=nearVehicle();
   if(!o)return notify('Gå närmare ett fordon');
   if(o.integrity===0)return notify('Fordonet är förstört. Hämta ett i garaget.');
+  stowToy();
   const left=(avatar.x-o.x)*cos(o.a)+(avatar.z-o.z)*sin(o.a)<0;
   const sign=left?-1:1,side=rotate(sign*(o.model===7?1.46:sizeOf(o.model)[0]+.36),0,o.a);
   entry={o,sign,x:avatar.x,z:avatar.z,t:0,dx:o.x+side[0],dz:o.z+side[1]};
@@ -95,7 +97,7 @@ function animateEntry(dt){
   }
 }
 function resetPosture(){
-  stamina=100;exhausted=false;entry=null;drift=0;camPitch=0;lookTimeout=0;cleanDrive=0;
+  stowToy();stamina=100;exhausted=false;entry=null;drift=0;camPitch=0;lookTimeout=0;cleanDrive=0;
 }
 function loseLife(explode){
   if(downUntil||duel)return;
@@ -136,7 +138,7 @@ function idleTransport(){
   p.model=-1;p.loan=null;
 }
 function travel(i){
-  if(duel||entry||downUntil||wanted||avatar.y>1)return notify('Du kan inte resa just nu');
+  if(duel||entry||downUntil||wanted||waterRun||avatar.y>1)return notify('Du kan inte resa just nu');
   const [name,X,Z]=landingSpots[i];
   idleTransport();resetPosture();
   let x=X,z=Z;
@@ -151,12 +153,13 @@ function travel(i){
       }
     }
   }
-  Object.assign(avatar,{x,z,y:0,vy:0,a:Z===265?PI:0,v:0});
+  Object.assign(avatar,{x,z,y:0,vy:0,a:i>=8||Z===265?PI:0,v:0});
   camYaw=avatar.a;phone('');notify(name);
 }
 function replenishRides(){
   const spawns=[[-354,38,3,5],[-366,38,4,2],[249,31,5,0],[252,56,5,1],[322,99,6,1],[324,118,6,2],[-417,-281,7,0],[-192,-265,7,6]];
   for(let [x,z,model,color] of spawns){
+    if(started&&hypot(avatar.x-x,avatar.z-z)<125)continue;
     if(parked.some(o=>o.model===model&&hypot(o.x-x,o.z-z)<4)||avatar.model===model&&dist(avatar,{x,z})<4)continue;
     if(parked.some(o=>vehicleContact(x,z,1.1,o)))continue;
     const same=parked.filter(o=>o.model===model);

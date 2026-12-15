@@ -1,12 +1,21 @@
 // Public interiors, airport, transport and wildlife built in world coordinates.
 const venues=[
-  ['Banco Azul','bank',112,0x297979,'BANCO'],['Ouro','gem',86,0xb17937,'OURO'],
-  ['Sol Mat','food',60,0xe06844,'SOL MAT'],['Bossa','club',34,0xbc49ae,'BOSSA'],
-  ['Onda Juicebar','juice',8,0x36a689,'ONDA'],['Oficina 77','garage',-23,0xee753c,'OFICINA'],
-  ['Villa Mar','house',-292,0x529cb6,'VILLA'],['Casa Rosa','house',-322,0xdf8498,'ROSA'],
-  ['Banco Oeste','bank',-154,0x19618b,'BANCO'],['Luar','gem',-187,0x654b93,'LUAR'],
-  ['Fruta Juicebar','juice',-221,0x34a69e,'FRUTA'],['Mat & Mer','food',-253,0xefa354,'MERCADO']
-].map(([name,type,x,color,sign],i)=>({name,type,x,color,sign,i,z:275,entry:point(x,265)}));
+  ['Banco Azul','bank',185.8,25.8,0x297979,'BANCO'],
+  ['Ouro','gem',-105.8,-134.2,0xb17937,'OURO'],
+  ['Sol Mat','food',105.8,-54.2,0xe06844,'SOL MAT'],
+  ['Bossa','club',34,275,0xbc49ae,'BOSSA'],
+  ['Onda Juicebar','juice',-185.8,25.8,0x36a689,'ONDA'],
+  ['Oficina 77','garage',-25.8,-134.2,0xee753c,'OFICINA'],
+  ['Villa Mar','house',-292,275,0x529cb6,'VILLA'],
+  ['Casa Rosa','house',-322,275,0xdf8498,'ROSA'],
+  ['Banco Oeste','bank',-294,-54.2,0x19618b,'BANCO'],
+  ['Luar','gem',105.8,185.8,0x654b93,'LUAR'],
+  ['Fruta Juicebar','juice',205,275,0x34a69e,'FRUTA'],
+  ['Mat & Mer','food',-94,275,0xefa354,'MERCADO']
+].map(([name,type,x,z,color,sign],i)=>({name,type,x,z,color,sign,i,entry:point(x,z-10)}));
+for(const [i,v] of [venues[1],venues[9],venues[8]].entries()){
+  const h=heists[i];h.place=v;h.points[0]=v.entry;
+}
 const runway=p=>p.x>=-470&&p.x<=-105&&abs(p.z+281)<10;
 const onPier=p=>p.x>=297&&p.x<=320&&abs(p.z-104)<2.8;
 const boat=(p=avatar)=>p.model===6,plane=(p=avatar)=>p.model===7;
@@ -15,7 +24,7 @@ const landingSpots=[
   ['Strandvägen',242,42],['Motorcykel',251,32],['Sportbilar',-358,40],
   ['Flygplats',-414,-276],['Båthamn',318,103],
   ['Villakvarter',-292,265],['Bairro Alto',-435,-79],['Västhamnen',-480,160],
-  ...venues.map(v=>[v.name,v.x,265])
+  ...venues.map(v=>[v.name,v.x,v.entry.z])
 ];
 locations.push(...landingSpots.slice(3,5),...landingSpots.slice(6,7),...landingSpots.slice(8));
 const moorings=[],residents=[
@@ -24,7 +33,7 @@ const moorings=[],residents=[
   ['Lua','DJ','Jag spelar på Bossa. Kom in och dansa när solen har gått ner!',35,268,2],
   ['João','Sjöman','Det blå vattnet börjar vid bryggan. Jag har ett bud till marinan.',312,105,4],
   ['Isa','Pilot','Fortsätt rakt fram på banan när du gasar. Jag spanar alltid efter fyren.',-421,-275,5],
-  ['Teo','Mekaniker','Jag fixar motorer och grepp här på Oficina. Kom in och välj vilken bil du vill trimma.',-20,269,1]
+  ['Teo','Mekaniker','Jag fixar motorer och grepp här på Oficina. Kom in och välj vilken bil du vill trimma.',-22,-140,1]
 ].map(([name,job,line,x,z,style])=>({name,job,line,x,z,style}));
 function insidePlace(p=avatar){
   return venues.find(v=>abs(p.x-v.x)<8.7&&abs(p.z-v.z)<7.2);
@@ -39,7 +48,7 @@ function buildWaterfront(bake){
     const night=type==='club',home=type==='house',light=night?0x1d1b32:0xf2e5cf;
     const box=(dx,y,dz,w,h,d,c,k)=>m.box(x+dx,y,z+dz,w,h,d,c,k);
     const solid=(dx,y,dz,w,h,d,c,k)=>wall(m,x+dx,y,z+dz,w,h,d,c,k);
-    box(0,.01,0,18,.16,14,night?0x232035:0xafa59b);
+    box(0,.045,0,18,.16,14,night?0x232035:0xafa59b);
     solid(0,2.4,6.9,18,4.9,.26,light);
     for(const s of [-1,1]){
       solid(8.9*s,2.4,0,.29,4.9,14,light);
@@ -107,7 +116,7 @@ function buildWaterfront(bake){
       }
       m.oval(x,3.87,z,.71,.71,.71,0xff72cf,4,12);
       for(let i=-4;i<=4;i++)for(let j=-4;j<=1;j++)
-        m.plane(x+i*1.12,.105,z+j*1.12,1,1,paints[(i*3+j+24)%8],5);
+        m.plane(x+i*1.12,.131,z+j*1.12,1,1,paints[(i*3+j+24)%8],5);
     }
     if(home){
       box(0,5.62,0,16,1.1,11,0xdf8c64);box(0,6.56,0,12,1,7,0xb86447);
@@ -132,6 +141,13 @@ function buildWaterfront(bake){
       m.box(x,20,-298,.47,1.1,.47,0xff412e,5);
     }
     bake(m,x,-281);
+  }
+  for(const x of [-308,-244]){
+    const pad=new Mesh();
+    pad.rod([x,-.099,-297],[x,.065,-297],5.9,5.9,0x435063,22);
+    for(const s of [-1,1])pad.box(x+s*1.43,.076,-297,.51,.022,5,0xffef9f);
+    pad.box(x,.076,-297,2.97,.022,.54,0xffef9f);
+    bake(pad,x,-297);
   }
   const pier=new Mesh();
   for(let n=0;n<35;n++)pier.box(297+n*.67,.035,104,.644,.22,5.55,0xad7241);
@@ -196,11 +212,11 @@ function transport(model,color,ride=false){
 }
 function groundLevel(o){
   if(boat(o))return -.48;
+  if(insidePlace(o))return .134;
   if(onPier(o))return .146;
   if(runway(o))return .025;
   if(onRoad(o))return 0;
   if(o.x< -489||o.x>261||abs(o.z)>249){
-    if(insidePlace(o))return .1;
     return -.085-.47*clamp(max(o.x-296,-o.x-516,abs(o.z)-296)/11,0,1);
   }
   return .1;

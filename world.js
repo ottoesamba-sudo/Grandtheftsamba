@@ -13,8 +13,8 @@ const routes=[
 const tourCount=routes.length;
 const heists=[
   ['Prisma',720,80,[[240,0],[160,0],[160,80],[-80,80],[-320,80],[-360,40]],'Hämta prismat och kör det till motorarenan.'],
-  ['Nattglöd',980,92,[[-360,-160],[-400,-240],[-480,-240],[-480,80],[-400,160],[-240,240],[80,240]],'Ta tillbaka nattens stjärna vid observatoriet och nå marinan.'],
-  ['Guldvågen',1450,106,[[-480,160],[-480,0],[-160,0],[-160,-160],[80,-160],[240,-160],[240,240]],'Hämta festivalguldet i västhamnen och nå festen i söder.']
+  ['Nattglöd',980,92,[[-360,-160],[-400,-240],[-480,-240],[-480,80],[-400,160],[-240,240],[80,240]],'Kör nattens stjärna från Luar till marinan.'],
+  ['Guldvågen',1450,106,[[-480,160],[-480,0],[-160,0],[-160,-160],[80,-160],[240,-160],[240,240]],'Hämta festivalguldet och nå festen i söder.']
 ].map(([title,pay,limit,points,desc],k)=>({title,pay,limit,points:points.map(p=>point(...p)),desc,heist:true,k}));
 routes.push(...heists);
 const tourDone=()=>save.done.filter(i=>i<tourCount).length;
@@ -110,13 +110,20 @@ function setupPopulation(){
     parked.push({x:i%7*80-240+6,z,a:0,model:i%3,color:(i+2)%8});
   }
   parked.push({x:-354,z:38,a:0,model:3,color:5},{x:-366,z:38,a:0,model:4,color:2});
-  for(let i=0;i<49;i++){
-    let horizontal=i%2,dir=i%4<2?1:-1,lane=(i%7-3)*80+(horizontal?dir:-dir)*2.22;
-    if(i>=39&&!horizontal)lane=-480+i%3*80+dir*2.22;
-    let pos=horizontal?random()*720-480:random()*480-240;
-    let car={occupied:true,x:horizontal?pos:lane,z:horizontal?lane:pos,a:horizontal?dir*PI/2:dir<0?0:PI,
-      v:9+random()*5,model:i%11===1?3:i%17===2?4:i%5===1?1:i%7===1?2:0,color:i%8};
-    if(dist(car,avatar)>24)traffic.push(car);
+  // Closed street circuits have no wrap point. Start each car on a free lane.
+  for(let i=0;i<48;i++){
+    const path=trafficCircuit(i),cruise=9+random()*5;
+    const car={path,occupied:true,id:i,v:cruise,cruise,look:0,
+      model:i%11===1?3:i%17===2?4:i%5===1?1:i%7===1?2:0,color:i%8};
+    for(let n=0;n<path.length;n++){
+      const index=(i*17+n)%path.length;
+      const a=path[index],b=path[(index+1)%path.length];
+      if(dist(a,b)<35)continue;
+      const x=mix(a.x,b.x,.25+.5*random()),z=mix(a.z,b.z,.25+.5*random());
+      if(dist({x,z},avatar)<25||[...traffic,...patrols,...parked].some(o=>hypot(x-o.x,z-o.z)<8))continue;
+      Object.assign(car,{x,z,a:atan2(b.x-a.x,a.z-b.z),way:(index+1)%path.length});
+      traffic.push(car);break;
+    }
   }
   for(let i=0;i<96;i++){
     let dir=i%2===0?1:-1;
@@ -166,14 +173,25 @@ function toggleCar(chosen=null){
   drift=0;
 }
 function summon(model=save.model){
-  if(duel)return;
+  if(duel||waterRun)return;
+  stowToy();
   if(personal){parked.splice(parked.indexOf(personal),1);personal=null}
   if(driving()&&avatar.loan&&avatar.y<1){
     parked.push({x:avatar.x,z:avatar.z,a:avatar.a,model:avatar.model,color:avatar.color,integrity:avatar.integrity,dents:avatar.dents,loan:true});
   }
   let pos=nearestRoad(avatar);
   const a=pos.x===avenue(pos.x)?0:PI/2;
-  if(a===0)pos.x+=2;else pos.z+=2;
+  // Garage deliveries use a free curb, away from moving lanes and junctions.
+  const vertical=a===0,base=vertical?pos.z:pos.x;
+  search:for(let offset of [0,6,-6,12,-12,18,-18,25,-25,32,-32,41,-41,54,-54,66,-66]){
+    const s=clamp(base+offset,vertical?-234:-474,234);
+    if(abs(s-round(s/80)*80)<12)continue;
+    for(const side of [1,-1]){
+      const x=vertical?pos.x+side*6.25:s,z=vertical?s:pos.z+side*6.25;
+      if(blocked(x,z,1.3)||[...parked,...traffic,...patrols,...(friend?[friend]:[])].some(o=>!(o.gone>playTime)&&hypot(x-o.x,z-o.z)<4.9))continue;
+      pos=point(x,z);break search;
+    }
+  }
   Object.assign(avatar,pos,{a,v:0,model,dents:[],integrity:save.condition[model],color:save.colors[model],y:0,vy:0,loan:null});
   camYaw=a;camPitch=0;drift=0;lookTimeout=0;
 }
@@ -191,9 +209,11 @@ function lastStep(){
 function taskHint(){
   let j=current();
   if(duel&&duel.count>0)return 'Start om '+Math.ceil(duel.count);
-  if(!j)return wp?(shops.includes(wp)?'Butik · Vital':'Egen markering'):'Välj uppdrag i mobilen';
-  if(j.route.heist&&j.declined&&dNearGoal())return 'Öppna Kupper för att fortsätta';
-  if(j.route.heist)return j.stage?'Flykt · '+j.stage+' / '+(j.route.points.length-1):'Kör till den första porten';
+  if(!j)return wp?(shops.includes(wp)?'Butik · Vital':venues.find(v=>v.entry===wp)?.name||'Egen markering'):'Välj uppdrag i mobilen';
+  if(j.route.heist){
+    if(j.stage)return groundCar()?'Kör till port '+j.stage+' / '+(j.route.points.length-1):'Kliv i en bil eller på en motorcykel';
+    return waterRun?'Vattenkupp':insidePlace()===j.route.place?'Ta fram vattenpistolen':'Gå in i '+j.route.place.name;
+  }
   if(j.route.mode==='foot'&&j.stage>0&&driving())return 'Gå ur bilen och fortsätt till fots';
   if(lastStep()&&j.route.mode==='photo'&&dist(avatar,target())<15)return 'Ta en bild med mobilens kamera';
   return 'Port '+(j.stage+1)+' / '+j.route.points.length;
@@ -207,10 +227,7 @@ function stepJob(photo=false){
   else if(d>(driving()?9.6:5.7))return;
   if(j.route.mode==='foot'&&j.stage>0&&driving())return;
   if(j.route.limit&&!groundCar())return;
-  if(j.route.heist&&j.stage===0&&!j.solved){
-    if(!app&&!photoMode&&!j.declined){avatar.v=0;beginPuzzle(j)}
-    return;
-  }
+  if(j.route.heist&&j.stage===0)return;
   j.stage++;tone(560,.12);
   if(j.stage<j.route.points.length)return;
   if(duel){finishRace(true);return}
@@ -223,7 +240,7 @@ function stepJob(photo=false){
   
 }
 function startRace(host){
-  wp=null;job=null;resetAlert();summon();
+  stowToy();wp=null;job=null;resetAlert();summon();
   Object.assign(avatar,{x:host?238:242,z:42,a:0,v:0});camYaw=0;
   duel={route:duelRoute,stage:0,elapsed:0,count:3.3};
   phone('');notify('Strandduellen · följ portarna');
@@ -237,17 +254,50 @@ function finishRace(won){
 function jump(){
   if(!downUntil&&!entry&&!driving()&&avatar.y<=0&&onLand(avatar))avatar.vy=5.1;
 }
+// Sample rounded corners inside the intersections. The two travel directions
+// follow opposite sides of the street, including around the corner.
+function trafficCircuit(i){
+  const w=2+(i*7%5),h=2+(i*5%4),x=-480+80*((i*11+floor(i/6))%(10-w)),z=-240+80*((i*3+floor(i/4))%(7-h));
+  const pad=i%2?2.45:-2.45,lo=x-pad,hi=x+80*w+pad,top=z-pad,end=z+80*h+pad;
+  const path=[];
+  for(const [a,b,u] of [[hi-6,top+6,-1],[hi-6,end-6,0],[lo+6,end-6,1],[lo+6,top+6,2]]){
+    for(let j=0;j<=5;j++){
+      const q=PI*(u+j/5)/2;path.push(point(a+6*cos(q),b+6*sin(q)));
+    }
+  }
+  return i%2?path.reverse():path;
+}
+function roadClear(c){
+  const fx=sin(c.a),fz=-cos(c.a);
+  const ahead=(o,stop,wide)=>{
+    const x=o.x-c.x,z=o.z-c.z,along=x*fx+z*fz;
+    return along>0&&along<stop&&abs(x*fz-z*fx)<wide;
+  };
+  if(avatar.y<2.6&&(ahead(avatar,7,2.1)||!driving()&&dist(c,avatar)<4.75))return false;
+  if(friend&&friend.y<2.6&&ahead(friend,7,2.1))return false;
+  for(const o of patrols)if(ahead(o,7.3,2.12))return false;
+  for(const o of parked)if(ahead(o,6.6,1.94))return false;
+  for(const o of traffic){
+    if(c===o||o.gone||o.hiddenByHost||!ahead(o,7.3,2.12))continue;
+    const parallel=abs(delta(c.a,o.a))<.5;
+    if(parallel||o.id<c.id)return false;
+  }
+  return true;
+}
 function updateTraffic(dt){
-  for(let c of traffic){
-    if(entry?.o===c||c.gone>playTime||c.hiddenByHost)continue;
-    if(c.gone){c.gone=0;if(abs(sin(c.a))>.5)c.x=avatar.x< -120?240:-480;else c.z=avatar.z<0?240:-240}
-    let x=sin(c.a),z=-cos(c.a);
-    let dx=avatar.x-c.x,dz=avatar.z-c.z,along=dx*x+dz*z;
-    if(friend&&friend.y<2.6&&vehicleContact(c.x+x*3,c.z+z*3,.97,friend))continue;
-    if(avatar.y<2.6&&((abs(dx*z-dz*x)<2.05&&along>0&&along<5.4)||(!driving()&&dx*dx+dz*dz<4.75**2)))continue;
-    c.x+=dt*c.v*x;c.z+=dt*c.v*z;
-    if(c.x>247)c.x=-486.9;else if(c.x< -487)c.x=246.9;
-    if(abs(c.z)>247)c.z=-Math.sign(c.z)*246.9;
+  for(const c of traffic){
+    if(entry?.o===c||c.gone||c.hiddenByHost)continue;
+    if(playTime>=c.look){
+      c.look=playTime+.085;
+      c.clear=roadClear(c);
+    }
+    const p=c.path[c.way],d=dist(c,p);
+    const target=c.clear?(d<8?min(c.cruise,7.2):c.cruise):0;
+    c.v+=clamp(target-c.v,-40*dt,6.7*dt);
+    const t=d>.001?min(1,c.v*dt/d):1;
+    if(d>.001)c.a+=delta(c.a,atan2(p.x-c.x,c.z-p.z))*min(1,dt*17);
+    c.x=mix(c.x,p.x,t);c.z=mix(c.z,p.z,t);
+    if(t===1)c.way=(c.way+1)%c.path.length;
   }
   for(let c of crowd){
     if(c.dead){
@@ -272,7 +322,10 @@ function step(dt){
   if(duel&&duel.count>0)duel.count-=dt;
   else if(j&&(j.stage>0||duel)){
     j.elapsed+=dt;
-    if(j.route.limit&&j.elapsed>j.route.limit){setJob(j.i);notify('Tiden är ute · kör till första porten igen')}
+    if(j.route.limit&&j.elapsed>j.route.limit){
+      if(j.route.heist){setJob(null);notify('Tiden är ute · välj en ny kupp i mobilen')}
+      else{setJob(j.i);notify('Tiden är ute · kör till första porten igen')}
+    }
   }
   updateTraffic(dt);
   const key=(a,b)=>held.has(a)||held.has(b)?1:0;
@@ -326,7 +379,7 @@ function step(dt){
   if(lookTimeout<0)camPitch*=exp(-dt*4);
   moveBody(p,dx,dz,dt);
   if(downUntil)return;
-  cityStep(dt);if(downUntil)return;
+  tickWater(dt);cityStep(dt);if(downUntil)return;
   tokens.forEach((v,i)=>{
     if(!save.found.includes(i)&&dist(v,p)<3.35){
       save.found.push(i);transact(90,'Solmärke');persist();tone(990,.26);
