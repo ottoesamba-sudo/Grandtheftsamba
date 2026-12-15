@@ -11,7 +11,30 @@ const catalog=[
 const asphalt=0x424554,black=0x121826,chrome=0xcad3dc;
 // A fastback, a sport utility and a track coupe. Each shell is lofted from
 // shaped sections, with separate pillars, reflectors, wheels and trim.
+// A second, much smaller mesh for traffic beyond the near field.
+function trafficCar(model,paintId){
+  const b=new Mesh(),color=paints[paintId],suv=model===1;
+  const h=suv?1.12:model===2?.8:.9,l=suv?1.55:.64;
+  let shell=(y,x,f,r)=>[[-x,y,f],[x,y,f],[x,y,r],[-x,y,r]];
+  const base=shell(.18,.92,-2.16,2.18),belt=shell(h,.94,-1.69,2.15);
+  b.join(base,shell(h-.18,1,-2.28,2.27),color,4);
+  b.join(shell(h-.18,1,-2.28,2.27),belt,color,4);b.quad(...belt,color,4);
+  const roof=shell(h+(suv?.71:.55),.71,-.43,l);
+  b.join(shell(h,.86,-1.24,suv?2:1.75),roof,0x162437,3);b.quad(...roof,color,4);
+  for(let side of [-1,1]){
+    for(let z of [-1.4,1.4]){
+      let at=x=>[side*x,.36,z];
+      b.rod(at(.78),at(1.05),.37,.37,black,7);
+      b.rod(at(1.05),at(1.06),.225,.225,0x9ca5af,6);
+    }
+    b.box(side*.6,h-.23,2.27,.64,.105,.044,0xfa3826,5);
+    b.box(side*.64,h-.25,-2.28,.52,.11,.08,0xffefcb,5);
+    b.rod([side*.72,h+.53,l],[side*.87,h,1.75],.065,.11,color,4);
+  }
+  b.plane(0,.026,0,1.94,4.24,black,12);return b;
+}
 function automobile(model,paintId,detailed=true){
+  if(!detailed)return trafficCar(model,paintId);
   const b=new Mesh(),color=paints[paintId],suv=model===1,race=model===2;
   const tire=0x141720,trim=0x151b26,alloy=0x89969f;
   const R=suv?.404:.352,clearance=suv?.29:.174,axle=suv?1.39:1.425;
@@ -90,7 +113,7 @@ function automobile(model,paintId,detailed=true){
     stroke([[s*.386,.563+lift,-Z-.078],[s*.765,.604+lift,-Z-.078],[s*.954,.693+lift,-2.148]],.019,0xe5faff,5);
     for(let z of [-axle,axle]){
       const at=(x,y=R,l=z)=>[s*x,y,l];
-      let N=detailed?26:12;
+      let N=26;
       const wheelRing=(x,r)=>Array.from({length:N},(_,i)=>at(x,R+r*cos(tau*i/N),z+r*sin(tau*i/N)));
       const width=w+.059;
       const wheelStart=b.data.length;
@@ -99,7 +122,7 @@ function automobile(model,paintId,detailed=true){
       b.surface([wheelRing(width-.012,R*.757),wheelRing(width+.007,R*.71),wheelRing(width-.015,R*.648)],chrome,4);
       b.rod(at(width-.051),at(width-.03),R*.66,R*.66,0x363845,N,4);
       const wheelEnd=b.data.length;
-      if(detailed){
+      {
         // Wheel arch lip and brake caliper.
         let arch=(x,r)=>Array.from({length:15},(_,j)=>{
           let a=-1.92+3.84*j/14;return at(x,R+r*cos(a),z+r*sin(a));
@@ -111,7 +134,7 @@ function automobile(model,paintId,detailed=true){
       for(let i=0;i<5;i++){
         const a=tau*i/5;
         let hub=at(width+.01,R+.048*cos(a),z+.048*sin(a));
-        for(let u of detailed?[-1,1]:[0]){
+        for(let u of [-1,1]){
           const v=a+.2*u;
           b.rod(hub,at(width+.008,R+R*.705*cos(v),z+R*.705*sin(v)),.028,.015,0xc0c4c6,4,4);
         }
@@ -123,7 +146,7 @@ function automobile(model,paintId,detailed=true){
       }
     }
     if(race)b.box(s*.596,rearH+.126,2.035,.035,.23,.162,trim);
-    if(detailed)b.rod([s*.49,.876+lift,-1.34],[s*.662,.764+lift,-2.035],.015,.009,color,4,4);
+    b.rod([s*.49,.876+lift,-1.34],[s*.662,.764+lift,-2.035],.015,.009,color,4,4);
   }
   b.box(0,.387+lift,-Z,.99,.157,.052,black);
   b.box(0,clearance+.062,-Z+.026,1.62,.107,.173,trim);
@@ -147,7 +170,7 @@ function automobile(model,paintId,detailed=true){
     b.rod([s*.674,a-.046,Z+.052],[s*.674,a-.046,Z+.14],.081,.081,chrome,12,4);
     b.rod([s*.674,a-.046,Z+.142],[s*.674,a-.046,Z+.148],.064,.062,0x11151e,12);
     b.rod([s*.273,rearH-.38,Z+.043],[s*.442,rearH-.244,Z+.004],.007,.005,trim,5);
-    if(detailed){
+    {
       b.rod([s*.97,.825+lift,.682],[s*.953,clearance+.128,.786],.006,.007,0x343030,4);
       b.rod([s*.969,.815+lift,-.83],[s*.953,clearance+.128,-.846],.006,.007,0x343030,4);
     }
@@ -157,7 +180,7 @@ function automobile(model,paintId,detailed=true){
   b.box(0,rearH-.33,Z+.019,.419,.119,.012,0xf3efe4);
   // Embossed AZUL 77 plate.
   const letters=['010101111101101','111001010100111','101101101101111','100100100100111','111001010010010','111001010010010'];
-  if(detailed)letters.forEach((letter,j)=>{
+  letters.forEach((letter,j)=>{
     for(let i=0;i<letter.length;i++)if(letter[i]==='1')b.box((j-2.5)*.056+(i%3-1)*.012,rearH-.327+(2-floor(i/3))*.014,Z+.029,.012,.014,.006,black);
   });
   if(race)b.box(0,rearH+.256,2.032,2.08,.045,.344,trim);
@@ -344,21 +367,32 @@ function pose(rig,cycle,stride,run=0,air=0,b=new Mesh()){
 const labels=['COSTA','SOL','AZUL','LITORAL','OCEANO','BOSSA','MARINA','ROSA','MERCADO','BRISA','CAFÉ 77','PRAIA'];
 const accents=[0xf76f53,0x037a84,0x22599b,0xde8a34,0x165866,0xb3436b];
 function atlasCanvas(){
-  let c=document.createElement('canvas');c.width=512;c.height=1536;let ctx=c.getContext('2d');
+  let c=document.createElement('canvas');c.width=512;c.height=1664;let ctx=c.getContext('2d');
   ctx.textAlign='center';ctx.textBaseline='middle';
-  labels.forEach((v,i)=>{
-    ctx.fillStyle='#'+accents[i%6].toString(16).padStart(6,'0');ctx.fillRect(0,i*128,512,128);
+  [...labels,'VITAL'].forEach((v,i)=>{
+    ctx.fillStyle=i===12?'#006f69':'#'+accents[i%6].toString(16).padStart(6,'0');ctx.fillRect(0,i*128,512,128);
     ctx.font='italic 900 85px Arial, sans-serif';ctx.fillStyle='#fffae5';ctx.fillText(v,256,i*128+69,462);
   });
   return c;
 }
 function sign(b,x,y,z,w,h,dir,id){
-  let [u,v]=rotate(w/2,0,dir),a=(id+.02)/12,c=(id+.98)/12;
+  let [u,v]=rotate(w/2,0,dir),a=(id+.02)/13,c=(id+.98)/13;
   b.quad([x-u,y+h,z-v],[x+u,y+h,z+v],[x+u,y-h,z+v],[x-u,y-h,z-v],0xffffff,8,[[0,a],[1,a],[1,c],[0,c]]);
 }
 function palm(b,x,z,h){
   let lean=random()*1.8-1,y=h*.48,tip=[x+lean,h,z];
   const high=x>215&&abs(z)<244;
+  if(b.lod){
+    const m=b.lod;
+    m.rod([x,0,z],tip,.21,.17,0x816451,4,18);
+    for(let l=0;l<9;l++){
+      let a=l*2.39+lean,U=cos(a),V=sin(a),L=h*(.37+(l%3)*.06);
+      let end=[tip[0]+U*L,h+(l%3===0?.81:-1.04),z+V*L];
+      const mid=s=>[tip[0]+U*L*.55+.67*V*s,h+.87,z+V*L*.55-.67*U*s];
+      m.tri(tip,mid(1),mid(-1),0x357440,17);
+      m.tri(end,mid(-1),mid(1),0x296037,17);
+    }
+  }
   b.rod([x,0,z],[x+lean*.24,y,z],.234,.15,0x816451,7,18);
   b.rod([x+lean*.24,y,z],tip,.15,.111,0x97795c,7,18);
   b.rod([x+lean,h-.54,z],tip,.18,.326,0x62542d,6);
@@ -388,6 +422,14 @@ function building(b,x,z,w,d,h,side){
   let facade=pick([0xffdbad,0xe6ece7,0xdc967a,0xefb3a5,0xf7ebd8,0x93c7c8,0xe6d6c6]);
   let glass=pick([0x15516e,0x1e415e,0x2a7084,0x496580]);
   let style=floor(random()*3),trim=pick(accents);
+  if(b.lod){
+    const m=b.lod;
+    m.box(x,h*.5,z,w,h,d,glass,2);
+    m.box(x,h,z,w+.65,.7,d+.65,facade);
+    m.box(x,4.154,z,w+.21,.51,d+.21,facade);
+    for(let side of [-1,1])m.box(x+side*w*.42,h*.5,z,1.09,h,d+.37,facade);
+    if(style===0||h<19)for(let y=4.5;y<h;y+=3.4)m.box(x,y,z,w+1,.51,d+1,facade);
+  }
   b.box(x,2.15,z,w-.55,4.3,d-.55,0x244458,2);
   b.box(x,4.154,z,w+.14,.51,d+.14,facade);
   for(let i of [-1,1])for(let j of [-1,1])b.box(x+i*(w/2-.28),2,z+j*(d/2-.28),.63,4,.63,facade);
@@ -424,11 +466,45 @@ function building(b,x,z,w,d,h,side){
   sign(b,x+w*.5+.024,3.31,z,8,.95,-PI/2,(id+1)%12);
 }
 
+// The striped canopy, illuminated signs and folded bags are all geometry.
+function kiosk(b,s){
+  const x=s.x-2.27,z=s.z,teal=0x006f69,mint=0x52ffce,ivory=0xfff4db;
+  b.box(x,.22,z,3.54,.26,6.45,0x354858);
+  b.box(x,1.81,z,3.12,3,6.05,teal);
+  b.box(x+1.57,1.96,z,.045,1.72,5.63,0x15344a,2);
+  b.box(x+1.56,1.17,z,.63,.14,5.85,ivory);
+  b.box(x+1.61,.71,z,.14,.77,5.75,0x005050);
+  for(let j=-4;j<=4;j++){
+    b.box(x+1.28,3.03,z+j*.702,2.37,.17,.702,j%2?ivory:0x15c499);
+    b.box(x+2.42,2.9,z+j*.702,.1,.23,.702,j%2?ivory:0x15c499);
+  }
+  for(const d of [-1,1]){
+    b.box(x+1.61,1.83,z+d*2.88,.18,2.93,.19,ivory);
+    b.box(x+1.7,1.49,z+d*1.98,.28,.46,.66,0x12aa86);
+    b.box(x+1.85,1.5,z+d*1.98,.04,.3,.085,ivory,5);
+    b.box(x+1.85,1.5,z+d*1.98,.04,.085,.3,ivory,5);
+    b.box(x+1.54,4,z+d*2.87,.14,2,.14,0x374a5e);
+    b.box(x+1.54,4.52,z+d*2.87,1.61,1.61,.24,teal);
+    b.box(x+1.54,4.52,z+d*3.01,1.05,.33,.06,mint,5);
+    b.box(x+1.54,4.52,z+d*3.01,.33,1.05,.06,mint,5);
+  }
+  b.box(x+1.56,3.87,z,.19,1.25,4.96,teal);
+  sign(b,x+1.67,3.87,z,3.34,.49,-PI/2,12);
+  for(let d of [-1,1]){
+    b.box(x+1.69,3.87,z+2*d,.04,.74,.225,mint,5);
+    b.box(x+1.69,3.87,z+2*d,.04,.225,.74,mint,5);
+  }
+  b.box(x+1.62,2.79,z,.085,.057,5.53,mint,5);
+  barriers.push({x,z,w:1.75,d:3.18});
+}
+
 const blocks=[],parks=[],barriers=[];
 function city(gl){
   let world=[];
   function bake(b,x,z,far=false){
-    b.x=x;b.z=z;b.far=far;world.push(b.upload(gl));
+    b.x=x;b.z=z;b.far=far;
+    if(b.lod){Object.assign(b.lod,{x,z,far});b.lod.upload(gl)}
+    world.push(b.upload(gl));
   }
   const sea=new Mesh();
   sea.plane(0,-.55,0,1900,1900,0x039fbd,6);
@@ -452,17 +528,18 @@ function city(gl){
         return [x+cos(t)*width+30*f*sin(i*1.6),y,z+sin(t)*width+8*f];
       }));
     }
-    sea.surface(ridges,0x457b76,16);
+    sea.surface(ridges.filter((_,k)=>k%2===0||k===11).map(row=>row.filter((_,k)=>k%2===0)),0x457b76,16);
   }
   bake(sea,0,0,true);
   for(let ix=-3;ix<3;ix++)for(let iz=-3;iz<3;iz++){
     let b=new Mesh(),x=ix*80+40,z=iz*80+40;
-    b.box(x,-.063,z,64,.32,64,0xc5c2ba,10);
+    b.lod=new Mesh();
+    for(let m of [b,b.lod])m.box(x,-.063,z,64,.32,64,0xc5c2ba,10);
     const park=(ix===0&&iz===-1)||(ix===-2&&iz===1)||(ix===2&&iz===1)||(ix===-3&&iz===-3);
     if(park){
       parks.push({x,z});
       for(let i of [-1,1])for(let j of [-1,1]){
-        b.plane(x+i*15,.114,z+j*15,26,26,0x65a557,7);
+        for(const m of [b,b.lod])m.plane(x+i*15,.114,z+j*15,26,26,0x65a557,7);
         for(let l=0;l<3;l++)palm(b,x+i*(8+random()*18),z+j*(7+random()*19),6+random()*4);
       }
       b.rod([x,.11,z],[x,.49,z],4,4,0xeee7d9,14);
@@ -493,7 +570,8 @@ function city(gl){
   }
   for(let i=-3;i<3;i++){
     let z=i*80+40,b=new Mesh();
-    b.box(255,-.092,z,14,.36,80,0xe0d5ba,10);
+    b.lod=new Mesh();
+    for(let m of [b,b.lod])m.box(255,-.092,z,14,.36,80,0xe0d5ba,10);
     b.box(261,.25,z,.55,.55,80,0xede4d8);
     b.box(248.38,.094,z,.42,.18,80,0xd7d5cb);
     for(let j=-2;j<2;j++){
@@ -518,13 +596,19 @@ function city(gl){
     }
     bake(b,255,z);
   }
+  // Keep the peripheral palms in small spatial groups. Preserve the seed order.
   for(let side of [-1,1]){
-    let b=new Mesh();
+    let b,w;
     for(let i=-240;i<=240;i+=16){
+      if((i+240)%80===0){b=new Mesh();w=new Mesh();b.lod=new Mesh();w.lod=new Mesh()}
       palm(b,i,side*(253+random()*5),6+random()*6);
-      if(side<0)palm(b,-258,i,8+random()*3);
+      if(side<0)palm(w,-258,i,8+random()*3);
+      if((i+240)%80===64||i===240){
+        const center=i===240?240:i-32;
+        bake(b,center,side*256);
+        if(side<0)bake(w,-258,center);
+      }
     }
-    bake(b,0,side*253,true);
   }
   const bay=new Mesh();
   // Observation wheel and promenade.
@@ -559,5 +643,8 @@ function city(gl){
     bay.tri([x,14,z],[x-4,2,z+2],[x,2,z],pick([0xff7855,0xffffff,0x73c1d9]));
   }
   bake(bay,255,-160,true);
+  for(const s of shops){
+    const store=new Mesh();kiosk(store,s);bake(store,s.x,s.z);
+  }
   return world;
 }

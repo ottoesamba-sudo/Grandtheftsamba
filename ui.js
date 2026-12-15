@@ -1,4 +1,7 @@
 const paths={
+  kit:'M3 7h18v13H3zM8 7V4h8v3M9 13.5h6M12 10.5v6',
+  heart:'M12 21 3.9 13A5.88 5.88 0 0 1 12 4.5 5.88 5.88 0 0 1 20.1 13Z',
+  spark:'M14 2 4 14h7l-1 8 10-12h-7z',
   phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M11 18h2',
   pause:'M8 5v14M16 5v14',back:'M15 5l-7 7 7 7',x:'M5 5l14 14M19 5L5 19',
   gas:'M6 4q0-2 2-2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2zM10 6v12M14 6v12',
@@ -54,6 +57,12 @@ function drawMap(el,big){
     }
   }
   tokens.forEach((v,i)=>{if(!save.found.includes(i))dotAt(v,'#ffd44d',4)});
+  for(let s of shops){
+    if(!big&&dist(s,p)>110)continue;
+    let a=big?10:6;
+    dotAt(s,'#008166',big?9:10);
+    g.fillStyle='#b4ffdf';g.fillRect(s.x-a,s.z-a*.27,2*a,a*.54);g.fillRect(s.x-a*.27,s.z-a,a*.54,2*a);
+  }
   if(personal)dotAt(personal,'#a69bff');
   if(friend)dotAt(friend,'#ff9348',7);
   if(target())dotAt(target(),'#76ffce',8);
@@ -101,6 +110,25 @@ function onlinePage(){
       para('Ett lopp avbryter ditt nuvarande uppdrag.'));
   return html+btn('Lämna rummet','leave','wide');
 }
+function vitalPage(){
+  const s=nearestShop(),d=round(dist(avatar,s)),here=canShop();
+  const status='<div class="vitalHead"><i>'+icon('kit')+'</i><div><b>VITAL</b><br>'+s.name+' · '+d+' m</div></div>';
+  const content=card('Medkit',para('Återställer upp till 50 HP. Du kan bära fem medkits.')+
+    '<div class="vitalStats"><b>'+save.hp+' HP</b><span>'+save.kits+' / '+kitLimit+' i väskan</span><b>'+cost(save.cash)+'</b></div>'+
+    (here?btn('Köp medkit · '+cost(kitPrice),'buyKit','primary wide'):
+    para(duel?'Butiken öppnar efter loppet.':d<=7?'Stanna för att handla.':'Stanna vid butikens gröna plustecken för att handla. Ett medkit kostar '+cost(kitPrice)+'.'))+
+    (save.kits?btn('Använd medkit','heal','wide'):''));
+  return status+content+(here||duel?'':btn('Visa närmaste butik på GPS','shopGPS','primary wide')+
+    (job?para('GPS till butiken avbryter ditt uppdrag.'):''));
+}
+function openVital(){
+  if(started&&!app&&!photoMode)phone('vital');
+}
+function kitAction(){
+  if(!started||app||photoMode)return;
+  if(save.kits&&save.hp<100)heal();else openVital();
+}
+
 function phone(page){
   if(app==='feed'&&$('caption'))draft=$('caption').value;
   app=page;resetInput();$('overlay').hidden=!app;
@@ -114,19 +142,24 @@ function phone(page){
   $('home').style.visibility=home||!started||paused?'hidden':'visible';
   $('phone').classList.toggle('wall',home);
   $('phTime').textContent=timeText();$('signal').textContent=network.state==='live'?'● 2 online':'AZUL  ▰';
-  $('ptitle').textContent=home?'':paused?(network.state==='live'?'Spelmeny':'Paus'):apps[page][0];
+  $('ptitle').textContent=page==='vital'?'Hälsa & butik':home?'':paused?(network.state==='live'?'Spelmeny':'Paus'):apps[page][0];
   let html='',area=$('inside');
   switch(page){
     case 'home':
       html='<section class="widget"><strong>'+timeText()+'</strong>'+para(district(avatar)+'  ·  '+cost(save.cash))+'</section><div class="apps">'+
         Object.entries(apps).map(([k,[name,col]])=>btn('<i style="background:'+col+'">'+icon(k)+'</i>'+name,k)).join('')+'</div>';break;
+    case 'vital':html=vitalPage();break;
     case 'guide':
       html=card('Välkommen till Costa Azul',para('Följ de gröna portarna. Du tjänar S på uppdrag och gula solmärken. Köp bilar i garaget. Dina framsteg sparas på den här enheten.'))+
+        card('Vital · Medkits',para('Krockar i hög fart kostar HP. Stanna vid ett grönt plus och tryck på Butik eller B. Ett medkit kostar 25 S och ger upp till 50 HP. Tryck på väskan eller H för att läka. Vid noll HP kommer du tillbaka vid närmaste butik.'))+
+        card('Stjärnjakt',para('Gå ur bilen vid strandvägen eller en butik. Tryck på blixten eller F för ett arkadskott. Rosa stjärnor i närheten ger 10 S per träff.'))+
         card('Pekskärm',para('Styr med vänster tumme. Håll den gröna pedalen för gas. Bromsa och håll kvar för att backa. Handbromsen hjälper i snäva svängar. Stanna och tryck på dörren för att gå ur. Dra över spelvärlden för att se dig omkring.'))+
         card('Till fots',para('Använd styrspaken för att springa. Du kan simma vid stranden eller gå till en parkerad bil och trycka på dörren.'))+
         card('Tangentbord',para('WASD eller piltangenter styr. Mellanslag är handbroms eller hopp. Skift gör att du springer. Dra för att rotera kameran. E byter färdsätt, M öppnar kartan, P öppnar mobilen och Esc pausar.'));break;
     case 'map':
-      html='<canvas id="bigMap" width="640" height="640"></canvas>'+para('Tryck på kartan för att sätta ett mål. Det avbryter ditt pågående uppdrag.')+
+      html='<canvas id="bigMap" width="640" height="640"></canvas>'+
+        btn(icon('kit')+' Närmaste butik · '+round(dist(avatar,nearestShop()))+' m','shopGPS','primary wide')+
+        para('Grönt plus • Vital medkits\nTryck på kartan eller välj en plats för att sätta ett mål. Det avbryter ditt pågående uppdrag.')+
         para('Gul • Solmärken '+save.found.length+'/12\nLila • Egen bil     Orange • Vän')+
         (wp?btn('Ta bort mål','clear'): '')+locations.map(([s],i)=>btn(s,'nav:'+i)).join('');break;
     case 'missions':
@@ -153,9 +186,9 @@ function phone(page){
       html=card('Rádio Costa',para('Originalmusik från ön. Välj station för att växla rytm.')+
         ['Av','Sol FM  •  104 BPM','Noite  •  126 BPM'].map((s,i)=>btn(s,'music:'+i,'wide '+(save.radio===i?'primary':''))).join(''));break;
     case 'settings':
-      html=card('Grafik',para('Auto justerar upplösningen efter bildfrekvensen. I sparläge stängs skuggor av och färre kvarter ritas.')+
+      html=card('Grafik'+(frameRate?' · '+frameRate+' bilder/s':''),para('Auto anpassar skärpa och skuggor. Sparläge minskar belastningen och begränsar spelet till 30 bilder/s.')+
         ['Auto','Sparläge','Hög'].map((s,i)=>btn(s,'gfx:'+i,save.graphics===i?'primary':'')).join(''))+
-        card('Styrkänslighet',[[.78,'Mjuk'],[1,'Direkt'],[1.23,'Snabb']].map(([v,s])=>btn(s,'steer:'+v,save.steer===v?'primary':'')).join(''))+
+        card('Styrkänslighet',para('Gäller både kameran och bilen.')+[[.78,'Mjuk'],[1,'Direkt'],[1.23,'Snabb']].map(([v,s])=>btn(s,'steer:'+v,save.steer===v?'primary':'')).join(''))+
         card('Spelvärld',btn(save.sound?'Ljud på':'Ljud av','sound')+btn('Byt kameravstånd','zoom')+btn('Byt tid på dygnet','hour')+btn('Tillbaka till vägen','reset'))+
         card('Framsteg',para(save.done.length+' av 8 uppdrag · '+save.found.length+' av 12 solmärken · '+save.owned.length+' av 3 bilar'));break;
     case 'pause':
@@ -194,6 +227,9 @@ $('inside').onclick=async e=>{
   if(apps[op])return phone(op);
   if(duel&&['get','reset','job','stop','clear','paint'].includes(op))return notify('Slutför loppet först');
   switch(op){
+    case 'shopGPS':return navigate(nearestShop());
+    case 'buyKit':if(app==='vital'){buyKit();phone('vital')}return;
+    case 'heal':if(app==='vital'){heal();phone('vital')}return;
     case 'resume':return phone('');
     case 'quit':network.leave();started=false;phone('');$('splash').hidden=false;persist();return;
     case 'job':if(job?.i!==i)setJob(i);return phone('');

@@ -81,3 +81,63 @@ a(`
 assert(!/iframe|splitLink|split\.js/.test(fs.readFileSync('index.html','utf8')));
 assert(!/iframe/.test(fs.readFileSync('duo.html','utf8')));
 console.log('Touch, steering, single view and animation checks passed.');
+
+// Vital shops, save migration, impact cooldown, arcade bonuses, performance.
+b(`
+  network.leave();phone('');setJob(null);
+  assert.equal(100,save.hp);assert.equal(save.kits,0);
+  assert.equal(shops.length,5);
+  for(const s of shops){
+    assert(!blocked(s.x,s.z,.35));
+    Object.assign(avatar,{x:s.x+5,z:s.z,v:0,model:0});
+    assert(canShop());assert.equal(nearestShop(),s);
+    assert(vitalPage().includes('Köp medkit'));
+    assert(!blocked(avatar.x,avatar.z,1.4));
+  }
+  save.cash=24;buyKit();assert.equal(save.kits,0);
+  save.cash=200;for(let i=0;i<6;i++)buyKit();
+  assert.equal(save.cash,75);assert.equal(save.kits,5);
+  heal();assert.equal(save.kits,5);
+  avatar.v=12;assert(!canShop());avatar.v=0;
+  impact(9);assert.equal(save.hp,100);
+  impact(35);assert.equal(save.hp,66);
+  kitAction();assert.equal(save.hp,100);assert.equal(save.kits,4);
+  save.hp=4;impact(18);assert.equal(save.hp,100);
+  assert(canShop());assert.equal(readProgress().hp,100);
+  assert.equal(readProgress().kits,4);
+  save.hp=27;heal();assert.equal(save.hp,77);
+  assert.equal(readProgress().kits,3);
+  const oldCash=save.cash;
+  Object.assign(avatar,{x:242,z:42,v:0,a:0,model:0});
+  assert(!canShop());buyKit();assert.equal(save.cash,oldCash);
+  pulse();assert.equal(flash,null);
+  toggleCar();pulse();assert(flash?.bonus);
+  assert.equal(save.cash,oldCash+10);
+  pulse();assert.equal(save.cash,oldCash+10);
+  draw(playTime);hud(getView(),10000);
+  assert.equal($('pulse').hidden,false);
+  assert.equal($('shop').hidden,true);
+  phone('vital');assert($('inside').innerHTML.includes('GPS'));
+  navigate(nearestShop());assert(shops.includes(wp));
+  Object.assign(avatar,{x:235,z:27,v:0});stepJob();
+  assert(!wp);hud(getView(),11000);
+  assert.equal($('shop').hidden,false);
+  $('shop').onclick();assert($('inside').innerHTML.includes('Köp medkit'));
+  phone('');summon();
+  // Drive directly into the front of the kiosk.
+  hitDelay=0;Object.assign(avatar,{x:231.97,z:27,v:21,a:-PI/2});
+  const hp=save.hp;step(1/120);assert(save.hp<hp);
+  const after=save.hp;avatar.v=21;step(1/120);assert.equal(save.hp,after);
+  camYaw=camPitch=0;save.steer=1;canvas.setPointerCapture=()=>{};
+  canvas.onpointerdown({pointerId:6,clientX:0,clientY:0});
+  canvas.onpointermove({pointerId:6,clientX:100,clientY:100});
+  assert(abs(camYaw)<.45&&abs(camPitch)<.2);canvas.onlostpointercapture();
+  resetQuality();const startScale=scale;
+  for(let i=0;i<24;i++)resolution(.052);
+  assert(scale<startScale&&!high);
+  let c=getView(),visible=pickWorld(c,world,244,86);
+  assert(visible.length<world.length);
+  assert(vehicle(0,0,false).count<vehicle(0,0,true).count*.1);
+  assert.equal(vehicle(1,4).count,vehicle(1,0).count);
+`);
+console.log('Shops, health, driving impacts, stars, camera and level of detail passed.');

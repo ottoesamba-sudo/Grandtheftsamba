@@ -18,14 +18,17 @@ function softwareRenderer(canvas){
         const R=mix(65+185*day,8+38*day,h),G=mix(43+158*day,18+106*day,h),B=mix(78+90*day,38+160*day,h);
         let dp=sunZ+sunY*vh;
         for(let x=0,l=-1/c.x;x<W;x++,l+=sx,i++){
-          let s=dp+sunX*l,a=s>0?s*s/(q+l*l):0,m=a>.9986?246:day*(92*a*a*a*a+98*a**22);
+          let s=dp+sunX*l,a=s>0?s*s/(q+l*l):0;
+          const a2=a*a,a4=a2*a2,a8=a4*a4;
+          let m=a>.9986?246:day*(92*a4+98*a8*a8*a4*a2);
           pixels[i]=rgb(R+m,G+m*.64,B+m*.28);
         }
         continue;
       }
-      const inv=1/d,fog=1-exp(-.0038*d),light=(1-fog)*(.27+.73*day);
+      const inv=1/d,landDepth=inv*e[1]/(e[1]+.1),seaDepth=inv*e[1]/(e[1]+.55),fog=1-exp(-.0038*d),light=(1-fog)*(.27+.73*day);
       const R=(65+185*day)*fog,G=(43+158*day)*fog,B=(78+90*day)*fog;
       let X=e[0]+vx*d,Z=e[2]+vz*d;
+      const glint=day*max(0,-vz)*max(0,vx+.28)*19;
       for(let x=0;x<W;x++,i++,X+=rx*d,Z+=rz*d){
         const ax=abs(X),az=abs(Z);
         let red,green,blue;
@@ -35,7 +38,7 @@ function softwareRenderer(canvas){
           let grit=((Math.imul(i^(X*131|0)^(Z*173|0),2654435761)>>>28)-7)*.81;
           const patch=((Math.imul((X*2|0)^(Z*4|0),878117)>>>24)&15)*.36;
           let shine=max(0,(246-ax)/44);
-          shine=day*max(0,-vz)*max(0,vx+.28)*(1-min(1,shine))*19;
+          shine=glint*(1-min(1,shine));
           red=49+grit+shine+patch;green=54+grit+shine*.78+patch;blue=67+grit+shine*.44+patch;
           if(b>8.6){
             if(abs(a-.18)<.086){red=249;green=182;blue=69}
@@ -46,7 +49,7 @@ function softwareRenderer(canvas){
           let wave=(floor((X+Z)*5+t*2)*37+floor(Z*8-t)*89)&31;
           red=27+wave;green=159+wave;blue=169+wave;
         }
-        depth[i]=inv*e[1]/(e[1]+(X>=-287&&X<=307&&az<=307?.1:.55));
+        depth[i]=X>=-287&&X<=307&&az<=307?landDepth:seaDepth;
         pixels[i]=rgb(red*light+R,green*light+G,blue*light+B);
       }
     }
@@ -141,7 +144,7 @@ function softwareRenderer(canvas){
       triangle(v1,v2,v3,color,k===2);
     }
   }
-  function render(c,t,sunlight,world,actors){
+  function render(c,t,sunlight,world,actors,high=true){
     view=c;day=sunlight;
     if(W!==canvas.width||H!==canvas.height){
       W=canvas.width;H=canvas.height;image=screen.createImageData(W,H);
@@ -149,13 +152,10 @@ function softwareRenderer(canvas){
       staticPixels=new Uint32Array(W*H);staticDepth=new Float32Array(W*H);cacheKey=null;
     }
     // Parked vehicles and open phones usually leave the camera unchanged.
-    const key=[...c.eye,...c.f,c.x,c.y,day].map(v=>round(v*1500)).join(',');
+    const key=[...c.eye,...c.f,c.x,c.y].map(v=>round(v*1500)).join(',')+':'+round(day*110)+':'+high;
     if(cacheKey!==key){
       depth.fill(0);ground(t);
-      for(let o of world){
-        let x=o.x-c.eye[0],z=o.z-c.eye[2],a=x*c.f[0]+z*c.f[2],b=x*c.r[0]+z*c.r[2];
-        if(o.far||(a>-61&&hypot(x,z)<185&&abs(b)<(max(0,a)+64)/c.x+62))mesh(o);
-      }
+      for(const o of pickWorld(c,world,high?201:166,high?91:72))mesh(o);
       staticPixels.set(pixels);staticDepth.set(depth);cacheKey=key;
     }else{pixels.set(staticPixels);depth.set(staticDepth)}
     for(let actor of actors)mesh(...actor);
@@ -169,7 +169,7 @@ function softwareRenderer(canvas){
 function cpuPipeline(canvas){
   if(typeof Worker==='undefined'||typeof ImageData==='undefined')return softwareRenderer(canvas);
   let worker;
-  try{worker=new Worker('./raster-worker.js?v=4')}catch{return softwareRenderer(canvas)}
+  try{worker=new Worker('./raster-worker.js?v=5')}catch{return softwareRenderer(canvas)}
   const ctx=canvas.getContext('2d',{alpha:false}),ids=new WeakMap();
   let next=1,busy=false,fallback=null;
   const gpu={gl:null,render,ms:0,waiting:()=>busy};
@@ -190,15 +190,16 @@ function cpuPipeline(canvas){
     const geometry=[];
     function register(obj){
       let id=ids.get(obj);
-      if(!id||obj.dynamic){
+      if(!id||(obj.dynamic&&obj.dirty)){
+        obj.dirty=false;
         if(!id){id=next++;ids.set(obj,id)}
         geometry.push({id,x:obj.x,z:obj.z,far:obj.far,cpu:obj.cpu});
       }
       return id;
     }
-    const area=world.map(register),list=actors.map(([o,x,y,z,a])=>[register(o),x,y,z,a]);
+    const area=pickWorld(c,world,high?201:166,high?91:72).map(register),list=actors.map(([o,x,y,z,a])=>[register(o),x,y,z,a]);
     busy=true;startTime=performance.now();
-    worker.postMessage({w:canvas.width,h:canvas.height,c,time,light,geometry,area,actors:list});
+    worker.postMessage({w:canvas.width,h:canvas.height,c,time,light,high,geometry,area,actors:list});
   }
   return gpu;
 }

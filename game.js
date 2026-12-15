@@ -1,9 +1,27 @@
 const canvas=$('sea'),gpu=renderer(canvas,atlasCanvas()),gl=gpu.gl;
 const world=city(gl);setupPopulation();
-const cars=new Map(),people=new Map(),extras=new Mesh(),rigs=new Map();
+const carShapes=new Map(),cars=new Map(),people=new Map(),extras=new Mesh(),rigs=new Map();
 function vehicle(m,c,detailed=true){
   const key=m*10+c+(detailed?0:100);
-  if(!cars.has(key))cars.set(key,automobile(m,c,detailed).upload(gl));
+  if(!cars.has(key)){
+    // Repaint a typed copy. New traffic colours never trigger another
+    // complete wheel, trim and body construction in the middle of a frame.
+    const variant=m+(detailed?0:3);
+    if(!carShapes.has(variant)){
+      const b=automobile(m,0,detailed),data=new Float32Array(b.data);
+      const offsets=[],red=paint(paints[0]).map(Math.fround);
+      for(let j=6;j<data.length;j+=12)
+        if(data[j]===red[0]&&data[j+1]===red[1]&&data[j+2]===red[2])offsets.push(j);
+      carShapes.set(variant,{data,offsets});
+    }
+    const {data,offsets}=carShapes.get(variant);
+    const mesh=new Mesh();mesh.data=c?data.slice():data;
+    if(c){
+      const tint=paint(paints[c]);
+      for(const j of offsets)mesh.data.set(tint,j);
+    }
+    cars.set(key,mesh.upload(gl));
+  }
   return cars.get(key);
 }
 function getRig(style,close){
@@ -21,6 +39,8 @@ const leadMesh=new Mesh(),partnerMesh=new Mesh();
 function animated(o,style){
   const mesh=o===avatar?leadMesh:partnerMesh,rig=getRig(style,true);
   const speed=abs(o.v),cycle=o===avatar?o.step:playTime*min(11.9,speed*2.48);
+  if(!speed&&!o.y&&mesh.still===style)return mesh;
+  mesh.still=!speed&&!o.y?style:-1;
   pose(rig,cycle,min(1,speed*.6),clamp((speed-4.25)/3,0,1),min(1,o.y*2),mesh);
   return mesh.upload(gl,true);
 }
@@ -30,7 +50,61 @@ function circle(b,p,y,r,w,color){
     b.quad(v(i,r),v(i+1,r),v(i+1,r-w),v(i,r-w),color,5);
   }
 }
-function drawActors(){
+function starMesh(){
+  const m=new Mesh();
+  for(let i=0;i<10;i++){
+    const vertex=j=>{
+      const a=j*PI/5,r=j%2?.28:.59;
+      return [sin(a)*r,cos(a)*r,0];
+    };
+    m.tri([0,0,.2],vertex(i),vertex(i+1),i%2?0xff416e:0xff8e89,5);
+    m.tri([0,0,-.2],vertex(i+1),vertex(i),0xff416e,5);
+  }
+  m.oval(0,0,.21,.115,.115,.07,0xfff6bf,5,6);
+  return m.upload(gl);
+}
+const starModel=starMesh();
+function drawPulse(list,c){
+  if(driving()||atSea(avatar))return;
+  for(const s of stars){
+    if(s.until>playTime||dist(s,avatar)>42||!inView(c,s.x,s.z,1,3))continue;
+    const a=atan2(s.x-c.eye[0],c.eye[2]-s.z);
+    list.push([starModel,s.x,2.1+.08*sin(playTime*3+s.z),s.z,a]);
+  }
+  if(!flash)return;
+  const age=playTime-flash.at;
+  if(age>.38){flash=null;return}
+  const {from,to,bonus}=flash;
+  if(age<.165){
+    const w=1-age/.165;
+    extras.rod(from,to,.041*w,.089*w,0xffefb5,5,5);
+    extras.oval(...from,.15*w,.15*w,.15*w,0xffae41,5,6);
+  }
+  if(bonus){
+    for(let i=0;i<11;i++){
+      const a=i*tau/11,d=age*4.2,size=.14*(1-age/.38);
+      extras.box(to[0]+sin(a)*d,to[1]+cos(a)*d+age,to[2]+sin(a*3)*d,size,size*2,size,i%2?0xff5377:0xffdc65,5);
+    }
+  }
+}
+// Short synthesized pop and bright falling pitch for the arcade pulse.
+let noiseClip;
+function pulseSound(){
+  if(!audio||!save.sound)return;
+  if(!noiseClip){
+    noiseClip=audio.createBuffer(1,round(audio.sampleRate*.15),audio.sampleRate);
+    const data=noiseClip.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*exp(-i*6/data.length);
+  }
+  const src=audio.createBufferSource(),gain=audio.createGain();
+  src.buffer=noiseClip;gain.gain.value=.18;src.connect(gain);gain.connect(audio.destination);src.start();
+  const o=audio.createOscillator(),env=audio.createGain(),t=audio.currentTime;
+  o.type='triangle';o.frequency.setValueAtTime(810,t);o.frequency.exponentialRampToValueAtTime(76,t+.097);
+  env.gain.setValueAtTime(.15,t);env.gain.exponentialRampToValueAtTime(.001,t+.16);
+  o.connect(env);env.connect(audio.destination);o.start();o.stop(t+.17);
+}
+
+function drawActors(c=getView()){
   const list=[],p=avatar;
   const renderPlayer=(o,style=0)=>{
     let swim=atSea(o),height=swim?-1.84:(onRoad(o)?0:.1);
@@ -39,11 +113,18 @@ function drawActors(){
     if(o.model<0&&!swim)extras.plane(o.x,height+.014,o.z,.59,.46,0x141820,12);
   };
   if(!started){list.push([vehicle(save.model,save.colors[save.model]),242,0,42,0]);return list}
-  for(let o of traffic)if(dist(p,o)<(gl?146:97))list.push([vehicle(o.model,o.color,dist(o,p)<21),o.x,0,o.z,o.a,playTime*(o.v||0)]);
-  for(let o of parked)if(dist(p,o)<(gl?130:85))list.push([vehicle(o.model,o.color,dist(o,p)<21),o.x,0,o.z,o.a,playTime*(o.v||0)]);
-  for(let o of crowd)if(dist(p,o)<(gl?66:42))list.push([pedestrian(1+o.style,floor((playTime*o.v*5.95+o.x+400)%10)),o.x,.1,o.z,o.a]);
-  renderPlayer(p);if(friend)renderPlayer(friend,3);
+  const reach=gl?(high?146:104):(high?96:74);
+  for(const group of [traffic,parked])for(const o of group){
+    const d=(o.x-p.x)**2+(o.z-p.z)**2;
+    if(d>reach*reach||!inView(c,o.x,o.z))continue;
+    const full=d<(gl?(high?324:144):64);
+    list.push([vehicle(o.model,o.color,full),o.x,0,o.z,o.a,playTime*(o.v||0)]);
+  }
+  for(const o of crowd)if(dist(p,o)<(gl?(high?66:49):38)&&inView(c,o.x,o.z,1,2))
+    list.push([pedestrian(1+o.style,floor((playTime*o.v*5.95+o.x+400)%10)),o.x,.1,o.z,o.a]);
+  renderPlayer(p);if(friend&&dist(p,friend)<reach&&inView(c,friend.x,friend.z))renderPlayer(friend,3);
   if(!photoMode){
+    drawPulse(list,c);
     const t=target(),C=0x65ffcd;
     if(t&&dist(t,p)<230){
       let r=driving()?6:3;
@@ -86,21 +167,35 @@ function getView(){
   }
   return camera(eye,aim,aspect,(aspect<.94?1.22:.98)+abs(p.v)*.0023);
 }
-let scale=1,high=true,sampleTime=0,frames=0;
+let scale=1,high=true,sampleTime=0,frames=0,frameRate=0,fastWindows=0;
 function resetQuality(){
-  scale=[1.28,.84,2][save.graphics];high=save.graphics!==1;sampleTime=0;frames=0;
+  scale=[1.04,.78,2][save.graphics];high=save.graphics===2||!started;
+  sampleTime=frames=fastWindows=0;
 }
 function resolution(dt){
-  sampleTime+=dt;frames++;
-  if(sampleTime>1.1){
-    let fps=frames/sampleTime;
-    if(save.graphics===0){
-      if(fps<40){scale=max(.74,scale-.14);if(fps<30||scale<.81)high=false}
-      if(fps>54){scale=min(1.55,scale+.08);if(scale>1.21)high=true}
+  if(dt>0){
+    sampleTime+=dt;frames++;
+    if(sampleTime>=.72){
+      frameRate=round(frames/sampleTime);
+      if(save.graphics===0){
+        // Drop cost rapidly on a slow device. Require three sustained
+        // samples before paying for more pixels or a shadow pass again.
+        if(frameRate<43){
+          fastWindows=0;
+          if(high)high=false;
+          else scale=max(.67,scale-(frameRate<30?.19:.09));
+        }else if(frameRate>=56){
+          if(++fastWindows>=3){
+            if(!high&&scale>=1.04)high=true;
+            else scale=min(1.38,scale+.08);
+            fastWindows=0;
+          }
+        }else fastWindows=0;
+      }
+      frames=0;sampleTime=0;
     }
-    frames=0;sampleTime=0;
   }
-  const pixels=gl?[2050000,960000,3550000]:[425000*min(1.36,scale*scale),205000,910000];
+  const pixels=gl?[1760000,680000,3550000]:[304000*min(1.55,scale*scale),152000,780000];
   const budget=!gl&&!started?950000:pixels[save.graphics];
   let factor=min(window.devicePixelRatio||1,scale,sqrt(budget/(innerWidth*innerHeight)));
   let w=max(2,round(innerWidth*factor)),h=max(2,round(innerHeight*factor));
@@ -109,10 +204,10 @@ function resolution(dt){
 function draw(time){
   let light=started?clamp(sin((save.hour-6)*PI/12)*1.8+.22,.085,1):1;
   let c=getView();
-  gpu.render(c,time,light,world,drawActors(),high,started&&driving()?avatar:null);
+  gpu.render(c,time,light,world,drawActors(c),high,started&&driving()?avatar:null,save.graphics===2);
   return c;
 }
-let lastHud=0,wasDriving;
+let lastHud=0,wasDriving,lastCamera;
 function hud(c,now){
   if(app||!started||photoMode)return;
   const p=avatar,t=target(),v=abs(p.v),car=driving();
@@ -125,7 +220,15 @@ function hud(c,now){
     if(el.textContent!==str)el.textContent=str;
   }
   tag('marker',t,3.95,'');tag('ally',friend,2.68,'Vän  ');
-  if(now-lastHud<80)return;lastHud=now;
+  if(now-lastHud<82&&wasDriving===car)return;lastHud=now;
+  $('shop').hidden=!canShop();
+  $('pulse').hidden=car||atSea(p)||!!duel;
+  if($('hp').textContent!==String(save.hp)){
+    $('hp').textContent=String(save.hp);
+    $('hpBar').style.width=save.hp+'%';
+    $('health').classList.toggle('low',save.hp<=35);
+  }
+  if($('kitCount').textContent!==String(save.kits))$('kitCount').textContent=String(save.kits);
   let j=current();
   $('cash').textContent=cost(save.cash);$('clock').textContent=timeText();
   $('district').textContent=district(p);
@@ -137,7 +240,7 @@ function hud(c,now){
   if(car)$('rpm').firstElementChild.style.width=clamp(v/catalog[p.model].speed*100,0,100)+'%';
   if(wasDriving!==car){
     wasDriving=car;
-    $('keys').textContent=car?'WASD  Kör     ·     E  Gå ur     ·     Mellanslag  Handbroms     ·     P  Mobil     ·     M  Karta':'WASD  Gå     ·     E  Kliv in     ·     Skift  Spring     ·     Mellanslag  Hoppa     ·     P  Mobil';
+    $('keys').textContent=car?'WASD  Kör     ·     E  Gå ur     ·     Mellanslag  Handbroms     ·     P  Mobil     ·     M  Karta':'WASD  Gå   ·   E  Kliv in   ·   Skift  Spring   ·   F  Arkadskott   ·   H  Medkit   ·   P  Mobil';
     $('enter').innerHTML=icon(car?'door':'car');$('enter').ariaLabel=car?'Gå ur':'Kliv in';
     $('hand').innerHTML=icon(car?'drift':'jump');$('hand').ariaLabel=car?'Handbroms':'Hoppa';
     $('gas').hidden=$('brake').hidden=!car;
@@ -147,7 +250,7 @@ function hud(c,now){
 }
 
 // Built-in synthesizer. Nothing is downloaded or played before user input.
-let audio,osc,engineVolume,nextBeat=0,beat=0;
+let audio,osc,engineVolume,nextBeat=0,beat=0,enginePitch=-1,engineGain=-1;
 function enableAudio(){
   try{
     if(!audio){
@@ -168,8 +271,10 @@ function tone(hz,duration,volume=.07,wave='sine',delay=0){
 function sound(){
   if(!audio||!engineVolume)return;
   let active=started&&!document.hidden&&save.sound&&!paused,now=audio.currentTime;
-  engineVolume.gain.setTargetAtTime(active&&driving()?.025+abs(avatar.v)*.0007:0,now,.06);
-  osc.frequency.setTargetAtTime(54+abs(avatar.v)*2.1+(abs(avatar.v)%12)*4,now,.08);
+  const volume=active&&driving()?.025+abs(avatar.v)*.0007:0;
+  const pitch=54+abs(avatar.v)*2.1+(abs(avatar.v)%12)*4;
+  if(volume!==engineGain)engineVolume.gain.setTargetAtTime(engineGain=volume,now,.06);
+  if(volume&&pitch!==enginePitch)osc.frequency.setTargetAtTime(enginePitch=pitch,now,.08);
   if(active&&save.radio&&now>nextBeat){
     let fast=save.radio===2,n=(fast?[0,7,10,14,3,7,10,3]:[0,4,7,11,7,4,2,7])[beat%8];
     let bass=(fast?[110,130.81,98,87.31]:[130.81,110,87.31,98])[floor(beat/8)%4];
@@ -201,6 +306,9 @@ function start(multi=false){
   if(!job&&!wp&&!save.done.includes(0))setJob(0);
   if(multi)phone('online');else notify(job?'Följ de gröna portarna':'Välj uppdrag i mobilen');
 }
+$('kit').onclick=kitAction;$('shop').onclick=openVital;
+$('pulse').onpointerdown=e=>{e.preventDefault();pulse()};
+$('pulse').onclick=e=>{if(!e.detail)pulse()};
 $('play').onclick=()=>start();$('multi').onclick=()=>start(true);
 $('help').onclick=()=>phone('guide');$('device').onclick=()=>phone('home');
 $('mapKey').onclick=()=>phone('map');$('pause').onclick=()=>phone('pause');
@@ -219,7 +327,12 @@ onkeydown=e=>{
   if(app)return;
   if(photoMode){if(k==='enter')shoot();return}
   if(k===' '||k.startsWith('arrow'))e.preventDefault();
-  if(!e.repeat){if(k==='e')toggleCar();if(k===' ')jump()}
+  if(!e.repeat){
+    if(k==='f')return pulse();
+    if(k==='h')return kitAction();
+    if(k==='b')return openVital();
+    if(k==='e')toggleCar();if(k===' ')jump();
+  }
   held.add(k);
 };
 onkeyup=e=>held.delete(e.key.toLowerCase());
@@ -228,10 +341,11 @@ if(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)document.b
 window.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.classList.add('touch')});
 function joy(e){
   if(!pad)return;
-  const r=pad.width*.285;
+  const r=pad.width*.31;
   const x=(e.clientX-pad.left-pad.width*.5)/r,y=(e.clientY-pad.top-pad.height*.5)/r;
   const l=max(1,hypot(x,y));
-  stick.x=driving()?clamp(x*1.14,-1,1):x/l;stick.y=driving()?0:y/l;
+  const raw=clamp(x,-1,1),drive=Math.sign(raw)*max(0,(abs(raw)-.045)/.955);
+  stick.x=driving()?drive*(.68+.32*abs(drive)):x/l;stick.y=driving()?0:y/l;
   $('nub').style.transform='translate('+stick.x*r+'px,'+stick.y*r+'px)';
 }
 for(let [id,k] of [['joystick','joy'],['gas','w'],['brake','s'],['hand',' ']]){
@@ -253,7 +367,8 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=e=>{
   if(!sight||sight.id!==e.pointerId)return;
-  camYaw-=(e.clientX-sight.x)*.006;camPitch=clamp(camPitch+(e.clientY-sight.y)*.0025,-.22,.72);
+  const factor=save.steer;
+  camYaw-=(e.clientX-sight.x)*.00435*factor;camPitch=clamp(camPitch+(e.clientY-sight.y)*.00186*factor,-.22,.72);
   sight.x=e.clientX;sight.y=e.clientY;lookTimeout=driving()?.84:2.45;
 };
 canvas.onlostpointercapture=()=>sight=null;
@@ -264,7 +379,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){resetInput();persist();sound()}
   else{lastTime=performance.now();if(started)enableAudio()}
 });
-let lastTime=performance.now(),lag=0,renderTime=0,qualityTime=lastTime;
+let idleKey='',lastTime=performance.now(),lag=0,renderTime=0,qualityTime=lastTime;
 function frame(now){
   requestAnimationFrame(frame);
   if(document.hidden)return;
@@ -280,13 +395,21 @@ function frame(now){
     network.tick(dt,now);
   }
   sound();
-  const interval=playing?(save.graphics===1?31:0):gl?80:600;
-  if(now-renderTime<interval||gpu.waiting?.())return;
+  // No repeated 3D work behind the phone or under the start screen.
+  const signature=playing?'':[innerWidth,innerHeight,started,save.graphics,save.hour,save.model,save.colors[save.model],zoom,avatar.x,avatar.z,photoMode].join(',');
+  if(!playing&&signature===idleKey)return;
+  const interval=playing?(save.graphics===1?31:save.graphics===0?13:0):65;
+  if(now-renderTime<interval||gpu.waiting?.()){
+    if(playing&&lastCamera&&(now-lastHud>=82||wasDriving!==driving()))hud(lastCamera,now);
+    return;
+  }
   renderTime=now;
-  if(playing)resolution(clamp((now-qualityTime)/1000,.003,.24));
+  const resumed=idleKey!=='';
+  idleKey=playing?'':signature;
+  if(playing)resolution(resumed?0:clamp((now-qualityTime)/1000,.003,.24));
   else{resolution(0);sampleTime=frames=0;}
   qualityTime=now;
-  const c=draw(started?playTime:now*.001);hud(c,now);
+  lastCamera=draw(started?playTime:now*.001);hud(lastCamera,now);
 }
 resetQuality();resolution(0);draw(0);
 $('play').disabled=$('multi').disabled=false;

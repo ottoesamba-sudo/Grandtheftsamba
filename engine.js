@@ -328,7 +328,7 @@ class Mesh {
   upload(gl,dynamic=false){
     const buffer=this.data instanceof Float32Array?this.data:new Float32Array(this.data);
     this.data=[];
-    if(!gl){this.dynamic=dynamic;this.cpu=buffer;return this}
+    if(!gl){this.dynamic=dynamic;this.dirty=true;this.cpu=buffer;return this}
     if(!this.vao){
       this.vao=gl.createVertexArray();this.buf=gl.createBuffer();
       gl.bindVertexArray(this.vao);gl.bindBuffer(gl.ARRAY_BUFFER,this.buf);
@@ -341,6 +341,24 @@ class Mesh {
     gl.bufferData(gl.ARRAY_BUFFER,buffer,dynamic?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);
     this.count=buffer.length/12;return this;
   }
+}
+
+// Culling and distance-based detail are shared between the two renderers.
+// Include the vertical span of tall buildings when looking up or down.
+function inView(c,x,z,r=3,h=4){
+  const dx=x-c.eye[0],dz=z-c.eye[2];
+  const depth=dx*c.f[0]+dz*c.f[2]+max(-c.eye[1]*c.f[1],(h-c.eye[1])*c.f[1]);
+  return depth>-r&&abs(dx*c.r[0]+dz*c.r[2])*c.x<depth+r*sqrt(1+c.x*c.x);
+}
+function pickWorld(c,world,range,near){
+  const result=[];
+  for(const o of world){
+    if(o.far){result.push(o);continue}
+    const d=(o.x-c.eye[0])**2+(o.z-c.eye[2])**2;
+    if(d>range*range||!inView(c,o.x,o.z,52,93))continue;
+    result.push(o.lod&&d>near*near?o.lod:o);
+  }
+  return result;
 }
 
 function renderer(canvas,atlas){
@@ -378,7 +396,8 @@ function renderer(canvas,atlas){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.useProgram(main.program);gl.uniform1i(main.u.signs,1);gl.uniform1i(main.u.depthTex,0);
   let sun=norm([.565,.295,-.86]);
-  function render(c,t,day,world,actors,high,car=null){
+  let shadowTime=-1,shadowX,shadowZ;
+  function render(c,t,day,world,actors,high,car=null,ultra=false){
     let target=[round(c.eye[0]/8)*8,0,round(c.eye[2]/8)*8];
     let light=camera(add(target,sun.map(x=>x*390)),target,1,1,65);
     function scene(shader,matrix,list){
@@ -393,11 +412,14 @@ function renderer(canvas,atlas){
       }
     }
     let lit=high&&supported&&day>.12;
-    if(lit){
+    // Cache the light pass while the camera remains on the same grid square.
+    if(!lit)shadowTime=-1;
+    if(lit&&(ultra||abs(t-shadowTime)>=.049||shadowX!==target[0]||shadowZ!==target[2])){
+      shadowTime=t;shadowX=target[0];shadowZ=target[2];
       gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
       gl.viewport(0,0,S,S);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
       gl.useProgram(depth.program);
-      scene(depth,light.m,world.filter(o=>!o.far&&hypot(o.x-target[0],o.z-target[2])<180));
+      scene(depth,light.m,world.filter(o=>!o.far&&hypot(o.x-target[0],o.z-target[2])<154).map(o=>o.lod&&hypot(o.x-target[0],o.z-target[2])>98?o.lod:o));
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     }
     gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -406,22 +428,19 @@ function renderer(canvas,atlas){
       let u=s.u;gl.uniform3fv(u.sun,sun);gl.uniform3fv(u.eye,c.eye);
       gl.uniform1f(u.time,t);gl.uniform1f(u.day,day);return u;
     }
-    gl.disable(gl.DEPTH_TEST);
-    let u=activate(sky);gl.bindVertexArray(null);
-    gl.uniform3fv(u.front,c.f);gl.uniform3fv(u.rightV,c.r.map(x=>x/c.x));gl.uniform3fv(u.upV,c.u.map(x=>x/c.y));
-    gl.drawArrays(gl.TRIANGLES,0,3);
-    gl.enable(gl.DEPTH_TEST);
-    u=activate(main);gl.uniformMatrix4fv(u.lightVP,false,light.m);gl.uniform1f(u.shadows,lit?1:0);
+    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);
+    let u=activate(main);gl.uniformMatrix4fv(u.lightVP,false,light.m);gl.uniform1f(u.shadows,lit?1:0);
     gl.uniform3f(u.headlamp,car?.x||0,car?1:0,car?.z||0);
     gl.uniform2f(u.beam,sin(car?.a||0),-cos(car?.a||0));
-    const visible=world.filter(o=>{
-      if(o.far)return true;
-      let dx=o.x-c.eye[0],dz=o.z-c.eye[2],a=dx*c.f[0]+dz*c.f[2],b=dx*c.r[0]+dz*c.r[2];
-      return a>-75&&abs(b)<(max(0,a)+85)/c.x+85&&hypot(dx,dz)<(high?415:290);
-    });
+    const visible=pickWorld(c,world,ultra?415:high?335:244,ultra?166:high?116:86);
     // Render nearby opaque objects first for early depth rejection.
     visible.sort((a,b)=>(a.far?1e8:(a.x-c.eye[0])**2+(a.z-c.eye[2])**2)-(b.far?1e8:(b.x-c.eye[0])**2+(b.z-c.eye[2])**2));
     scene(main,c.m,visible);
+    // Draw the sky only into uncovered pixels after opaque geometry.
+    gl.depthFunc(gl.LEQUAL);
+    u=activate(sky);gl.bindVertexArray(null);
+    gl.uniform3fv(u.front,c.f);gl.uniform3fv(u.rightV,c.r.map(x=>x/c.x));gl.uniform3fv(u.upV,c.u.map(x=>x/c.y));
+    gl.drawArrays(gl.TRIANGLES,0,3);gl.depthFunc(gl.LESS);
   }
   return {gl,render};
 }

@@ -11,6 +11,7 @@ const ctx=vm.createContext({
 const run=code=>vm.runInContext(code,ctx);
 run(fs.readFileSync('raster-worker.js','utf8'));
 run(fs.readFileSync('models.js','utf8'));
+run(fs.readFileSync('world.js','utf8'));
 run(`
  const map=city(null),auto=automobile(0,0).upload(null);
  const geometry=[...map,auto].map((o,id)=>({id,x:o.x,z:o.z,far:o.far,cpu:o.cpu}));

@@ -16,11 +16,90 @@ const locations=[['Stranden',241,40],['Pariserhjulet',258,-160],['Fyren',180,-25
 function district({x,z}){
   return z<-246?'Farol':x>249?'Praia Azul':z>=200?'Marina':x>=199?'Costa do Sol':x<-117?'Vila Velha':z<-120?'Norte':'Centro';
 }
+// Vital kiosks stand along the west pavements. The map points to the counter.
+const shops=[
+  ['Costa do Sol',231,27],['Norte',71,-133],['Vila Velha',-169,-187],
+  ['Centro',-89,53],['Marina',71,212]
+].map(([name,x,z])=>({name,x,z}));
+const kitPrice=25,kitLimit=5,kitHeal=50;
+function nearestShop(){
+  let best=shops[0],distance=dist(avatar,best);
+  for(let i=1;i<shops.length;i++){
+    let d=dist(avatar,shops[i]);
+    if(d<distance){best=shops[i];distance=d}
+  }
+  return best;
+}
+const canShop=()=>!duel&&abs(avatar.v)<3&&dist(avatar,nearestShop())<=7;
+function buyKit(){
+  if(!canShop())return notify('Stanna vid butikens gröna plustecken');
+  if(save.kits>=kitLimit)return notify('Väskan är full');
+  if(save.cash<kitPrice)return notify('Du behöver '+cost(kitPrice-save.cash)+' till');
+  save.kits++;save.cash-=kitPrice;persist();
+  tone(720,.1);tone(950,.14,.045,'sine',.08);
+  notify('Medkit köpt  ·  −'+cost(kitPrice));
+}
+function heal(){
+  if(save.hp>=100)return notify('Du har redan full hälsa');
+  if(save.kits<=0)return notify('Köp medkits vid ett grönt plus på kartan');
+  const hp=min(100-save.hp,kitHeal);
+  save.hp+=hp;save.kits--;persist();
+  tone(500,.13);tone(760,.17,.055,'sine',.09);
+  notify('Medkit  ·  +'+hp+' HP');
+}
+function impact(speed){
+  if(duel||speed<12)return;
+  const damage=clamp(round((speed-8)*1.25),6,45);
+  save.hp=max(0,save.hp-damage);
+  if(!save.hp){
+    const s=nearestShop();
+    save.hp=100;avatar.v=0;
+    summon();
+    Object.assign(avatar,{x:s.x+5,z:s.z,a:0});
+    camYaw=0;hitDelay=2;
+    if(job?.route.limit)setJob(job.i);
+    notify('Tillbaka vid Vital · full hälsa',3500);
+  }else notify('Krock  ·  −'+damage+' HP'+(save.kits?'  ·  Tryck på väskan':''));
+  persist();
+}
+
+// The arcade game is local. Only floating bonus stars react to a pulse.
+const stars=[];
+for(const shop of shops)for(const d of [14,-14,-26])
+  stars.push({x:shop.x+(d===-26?14:7),z:shop.z+d,until:0});
+for(let i=-5;i<=5;i++)stars.push({x:254,z:36*i+12,until:0});
+let flash=null;
+function pulse(){
+  if(!started||app||driving()||atSea(avatar)||photoMode||duel)return;
+  if(flash&&playTime-flash.at<.28)return;
+  const o=avatar,dx=sin(camYaw),dz=-cos(camYaw);
+  const from=[o.x-dz*.32,o.y+1.23,o.z+dx*.32];
+  const view=getView();
+  let selected=null,best=1.5;
+  for(const s of stars){
+    if(s.until>playTime||dist(o,s)>28)continue;
+    const [x,y,z]=project(view,[s.x,2.1,s.z]);
+    const score=hypot(x,y);
+    if(z<4||abs(x)>.94||abs(y)>.92||score>best)continue;
+    selected=s;best=score;
+  }
+  const to=selected?[selected.x,2.1,selected.z]:[o.x+dx*8,o.y+1.55,o.z+dz*8];
+  flash={from,to,at:playTime,bonus:!!selected};
+  pulseSound();
+  if(selected){
+    selected.until=playTime+24;save.cash+=10;persist();
+    tone(950,.16,.045,'sine',.11);tone(1350,.14,.03,'sine',.19);
+    notify('Stjärnträff   +10 S',1050);
+  }
+}
+
 const saveKey='samba.v1';
 function readProgress(){
   try{return JSON.parse(localStorage.getItem(saveKey))||{}}catch{return {}}
 }
-const save=Object.assign({cash:100,done:[],owned:[0],model:0,colors:[0,1,2],found:[],best:{},sound:true,radio:0,graphics:0,steer:1,posts:[],likes:[],hour:16.5},readProgress());
+const save=Object.assign({cash:100,hp:100,kits:0,done:[],owned:[0],model:0,colors:[0,1,2],found:[],best:{},sound:true,radio:0,graphics:0,steer:1,posts:[],likes:[],hour:16.5},readProgress());
+save.hp=Number.isInteger(save.hp)?clamp(save.hp,1,100):100;
+save.kits=Number.isInteger(save.kits)?clamp(save.kits,0,kitLimit):0;
 let storageWarning=false;
 function persist(){
   try{localStorage.setItem(saveKey,JSON.stringify(save))}
@@ -83,7 +162,7 @@ function toggleCar(){
     if(p.loan==null)personal=car;
     else car.loan=p.loan;
     parked.push(car);Object.assign(p,exit,{model:-1,v:0,loan:null,y:0,vy:0});
-    camYaw=p.a;notify('Till fots · gå nära en bil för att kliva in');
+    camYaw=p.a;notify('Till fots · blixten eller F för stjärnjakt');
   }else{
     let car=nearVehicle();
     if(!car)return notify('Gå närmare en parkerad bil');
@@ -120,7 +199,7 @@ function lastStep(){
 function taskHint(){
   let j=current();
   if(duel&&duel.count>0)return 'Start om '+Math.ceil(duel.count);
-  if(!j)return wp?'Egen markering':'Välj uppdrag i mobilen';
+  if(!j)return wp?(shops.includes(wp)?'Butik · Vital':'Egen markering'):'Välj uppdrag i mobilen';
   if(j.route.mode==='foot'&&j.stage>0&&driving())return 'Gå ur bilen och fortsätt till fots';
   if(lastStep()&&j.route.mode==='photo'&&dist(avatar,target())<15)return 'Ta en bild med mobilens kamera';
   return 'Port '+(j.stage+1)+' / '+j.route.points.length;
@@ -128,7 +207,7 @@ function taskHint(){
 function stepJob(photo=false){
   let j=current(),p=target();if(!p)return;
   let d=dist(p,avatar);
-  if(!j){if(d<6){wp=null;notify('Framme vid markeringen')}return}
+  if(!j){if(d<6){wp=null;notify(shops.includes(p)?'Stanna vid det gröna plustecknet':'Framme vid markeringen')}return}
   if(duel&&duel.count>0)return;
   if(lastStep()&&j.route.mode==='photo'){if(!photo||d>15)return}
   else if(d>(driving()?9.6:5.7))return;
@@ -201,7 +280,7 @@ function step(dt){
     p.v=Math.sign(p.v)*max(0,abs(p.v)-friction*dt);
     if(p.v>top)p.v=max(top,p.v-dt*21);
     p.v=max(-12,p.v);
-    const yawRate=slide?2.97:2.38/(1+speed*.016);
+    const yawRate=slide?2.67:2.06/(1+speed*.019);
     const steer=turn*save.steer*clamp(abs(p.v)/2.6,0,1)*Math.sign(p.v)*yawRate;
     p.steering=mix(p.steering||0,turn*.34,1-exp(-dt*22));
     p.braking=slide||brake?1:0;
@@ -234,7 +313,7 @@ function step(dt){
       }
     }
     if(hit){
-      if(abs(p.v)>6&&hitDelay<=0){tone(73,.24);hitDelay=.6}
+      if(abs(p.v)>6&&hitDelay<=0){tone(73,.24);hitDelay=.85;impact(abs(p.v))}
       p.v*=-.16;drift=0;
     }
   }

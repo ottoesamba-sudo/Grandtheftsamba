@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Samba — Costa Azul</title>
 <link rel="icon" type="image/svg+xml" href="./sun.svg">
-<link rel="stylesheet" href="./style.css?v=4">
+<link rel="stylesheet" href="./style.css?v=5">
 </head>
 <body>
 <canvas id="sea" aria-label="Spelvärlden Costa Azul"></canvas>
@@ -32,6 +32,12 @@
     <button id="device" aria-label="Öppna mobilen" data-icon="phone"></button>
     <button id="pause" aria-label="Pausa" data-icon="pause"></button>
   </div>
+  <div id="vitals">
+    <div id="health"><span data-icon="heart"></span><b id="hp">100</b><i><i id="hpBar"></i></i></div>
+    <button id="kit" aria-label="Medkits" title="Medkits (H)"><span data-icon="kit"></span><b id="kitCount">0</b></button>
+  </div>
+  <button id="shop" hidden><span data-icon="kit"></span>Butik</button>
+  <button id="pulse" hidden aria-label="Arkadskott" title="Arkadskott (F)" data-icon="spark"></button>
   <div id="marker"></div><div id="ally"></div>
   <div id="dash"><b id="speed">0</b> <span id="unit">KM/H</span><div id="rpm"><div></div></div></div>
   <div id="touch">
@@ -58,12 +64,12 @@ window.addEventListener('error',function(e){
   if(e.message){let el=document.getElementById('fail');el.hidden=false;el.textContent='Det gick inte att köra spelet. '+e.message;}
 });
 </script>
-<script src="./software.js?v=4"></script>
-<script src="./engine.js?v=4"></script>
-<script src="./models.js?v=4"></script>
-<script src="./world.js?v=4"></script>
-<script src="./online.js?v=4"></script>
-<script src="./ui.js?v=4"></script>
-<script src="./game.js?v=4"></script>
+<script src="./software.js?v=5"></script>
+<script src="./engine.js?v=5"></script>
+<script src="./models.js?v=5"></script>
+<script src="./world.js?v=5"></script>
+<script src="./online.js?v=5"></script>
+<script src="./ui.js?v=5"></script>
+<script src="./game.js?v=5"></script>
 </body>
 </html>

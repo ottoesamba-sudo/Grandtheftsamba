@@ -142,3 +142,38 @@ input,textarea{width:100%;padding:12px;background:#08121f;resize:none;user-selec
   #nav{gap:4px}#mission{max-width:124px;font-size:12px;padding:7px}
   #enter{bottom:calc(var(--bottom) + 8vh + var(--size)*1.68)}
 }
+
+/* Vital status and contextual controls stay clear of both thumbs. */
+#vitals{position:absolute;top:calc(var(--top) + 60px);right:var(--edge);display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
+#health,#kit,#shop,#pulse{background:var(--glass);display:flex;align-items:center;gap:7px;border-radius:20px;box-shadow:inset 0 0 0 1px #ffffff20,0 3px 10px #02102324;font-size:14px}
+#health{padding:10px 12px;--life:#ff7287}
+#health.low{--life:#ff563b;background:#480f21ef}
+#health svg,#kit svg,#shop svg{display:block;width:19px;height:19px}
+#health svg{stroke:var(--life);fill:var(--life)}
+#health i{height:5px;width:54px;background:#ffffff38;border-radius:5px}
+#health i i{display:block;width:100%;background:var(--life);transition:width .2s}
+#kit{padding:8px 13px;color:var(--a);min-height:44px}
+#kit svg{width:23px;height:23px}
+#shop{position:absolute;bottom:calc(21% + 24px);left:50%;transform:translateX(-50%);background:var(--a);color:var(--ink);padding:11px 22px;z-index:2}
+#pulse{position:absolute;bottom:calc(var(--bottom) + 45px);right:calc(var(--edge) + 3vw);width:60px;height:60px;border-radius:50%;color:#fff3bd;background:#bb3057e8;border:2px solid #fff9;touch-action:none}
+#pulse svg{fill:#fff3bd;width:27px;height:27px}
+#pulse:active{transform:scale(.94);background:#ff743c}
+.touch #pulse{width:clamp(54px,11vmin,95px);height:clamp(54px,11vmin,95px);bottom:calc(var(--bottom) + 5vh);right:calc(var(--edge) + 2.4vw)}
+.vitalHead,.vitalStats{display:flex;align-items:center;gap:15px;margin:6px 0 17px;font-size:14px}
+.vitalHead i{background:#087667;border:1px solid #75ffd64a;padding:13px;border-radius:16px;display:grid;place-items:center}
+.vitalHead svg{width:30px;height:30px}
+.vitalHead b{font-size:23px;letter-spacing:2px;font-style:italic;color:var(--a)}
+.vitalStats{justify-content:space-between;margin:17px 0 12px;padding:12px 0;border-block:1px solid #ffffff20;gap:4px}
+.vitalStats b:first-child{color:#ff8b9b}
+.vitalStats b:last-child{color:var(--a)}
+@media(max-width:620px){
+  #vitals{top:calc(var(--top) + 98px);gap:4px}
+  #health,#kit{font-size:12px;gap:5px;padding:8px 10px}
+  #health>i{display:none}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #health>i,#keys{display:none}
+  #vitals{top:calc(var(--top) + 55px)}
+  #health,#kit{padding:6px 10px}
+  #dash{bottom:var(--bottom)}
+}
