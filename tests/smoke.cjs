@@ -13,9 +13,9 @@ const gl=new Proxy({}, {get(o,name){
  }
 }});
 const ref=id=>nodes[id]??=( {id,value:'',dataset:{},style:{},firstElementChild:{style:{}},classList:{add(){},remove(){},toggle(){}},addEventListener(){},append(){},replaceChildren(){},getContext:()=>gl,toDataURL:()=>'data:image/jpeg;base64,aa',getBoundingClientRect:()=>({width:200,height:200,top:0,left:0})});
-const ctx=vm.createContext({document:{getElementById:ref,querySelectorAll:()=>[],createElement:()=>ref('tmp'),body:ref('body'),addEventListener(){}},localStorage:{getItem:k=>local[k],setItem:(k,v)=>local[k]=v},navigator:{maxTouchPoints:3},devicePixelRatio:2,innerWidth:1024,innerHeight:768,matchMedia:()=>({matches:true}),crypto,console,performance,setTimeout,clearTimeout,addEventListener(){},requestAnimationFrame:f=>loop=f,assert});
+const ctx=vm.createContext({document:{getElementById:ref,querySelectorAll:()=>[],createElement:()=>ref('tmp'),body:ref('body'),addEventListener(){}},localStorage:{getItem:k=>local[k],setItem:(k,v)=>local[k]=v},navigator:{maxTouchPoints:3},devicePixelRatio:2,innerWidth:1024,innerHeight:768,matchMedia:()=>({matches:true}),crypto,atob,btoa,console,performance,setTimeout,clearTimeout,addEventListener(){},requestAnimationFrame:f=>loop=f,assert});
 ctx.window=ctx;
-for(let file of ['engine.js','software.js','models.js','world.js','online.js','ui.js','game.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});
+for(let file of ['engine.js','software.js','models.js','world.js','harbor.js','rides.js','citylife.js','menu.js','online.js','ui.js','game.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});
 let doIt=code=>vm.runInContext(code,ctx);
 doIt('start();frame(performance.now()+40)');return doIt
 }
@@ -25,7 +25,7 @@ assert(avatar.z<30);held.clear();avatar.v=0;
 toggleCar();assert(!driving());jump();step(1/60);assert(avatar.y>0);toggleCar();assert(driving());
 for(let k of Object.keys(apps)){phone(k);if(photoMode)shoot();phone('')}
 phone('feed');$('caption').value='Hej';postNow();assert(save.posts.length===1);phone('');
-for(let i=0;i<routes.length;i++){
+for(let i=0;i<tourCount;i++){
  setJob(i);
  for(let [k,d] of routes[i].points.entries()){
    assert(!blocked(d.x,d.z,.35),'Blocked '+i+' '+k);
@@ -76,13 +76,13 @@ a(`
       assert(low>=0&&low<.06&&top>1.45&&top<1.95);
     }
   }
-  for(let model=0;model<3;model++)assert(automobile(model,0).data.every(Number.isFinite));
+  for(let model=0;model<catalog.length;model++)assert(automobile(model,0).data.every(Number.isFinite));
 `);
 assert(!/iframe|splitLink|split\.js/.test(fs.readFileSync('index.html','utf8')));
 assert(!/iframe/.test(fs.readFileSync('duo.html','utf8')));
 console.log('Touch, steering, single view and animation checks passed.');
 
-// Vital shops, save migration, impact cooldown, arcade bonuses, performance.
+// Vital shops, save migration, impact cooldown, respawn, performance.
 b(`
   network.leave();phone('');setJob(null);
   assert.equal(100,save.hp);assert.equal(save.kits,0);
@@ -102,7 +102,7 @@ b(`
   impact(9);assert.equal(save.hp,100);
   impact(35);assert.equal(save.hp,66);
   kitAction();assert.equal(save.hp,100);assert.equal(save.kits,4);
-  save.hp=4;impact(18);assert.equal(save.hp,100);
+  save.hp=4;const wallet=save.cash;impact(18);assert.equal(save.hp,0);assert(downUntil);assert.equal(save.cash,wallet-50);for(let n=0;n<380;n++)step(1/120);assert.equal(save.hp,100);
   assert(canShop());assert.equal(readProgress().hp,100);
   assert.equal(readProgress().kits,4);
   save.hp=27;heal();assert.equal(save.hp,77);
@@ -110,12 +110,8 @@ b(`
   const oldCash=save.cash;
   Object.assign(avatar,{x:242,z:42,v:0,a:0,model:0});
   assert(!canShop());buyKit();assert.equal(save.cash,oldCash);
-  pulse();assert.equal(flash,null);
-  toggleCar();pulse();assert(flash?.bonus);
-  assert.equal(save.cash,oldCash+10);
-  pulse();assert.equal(save.cash,oldCash+10);
+  toggleCar();assert(!driving());
   draw(playTime);hud(getView(),10000);
-  assert.equal($('pulse').hidden,false);
   assert.equal($('shop').hidden,true);
   phone('vital');assert($('inside').innerHTML.includes('GPS'));
   navigate(nearestShop());assert(shops.includes(wp));
@@ -140,4 +136,101 @@ b(`
   assert(vehicle(0,0,false).count<vehicle(0,0,true).count*.1);
   assert.equal(vehicle(1,4).count,vehicle(1,0).count);
 `);
-console.log('Shops, health, driving impacts, stars, camera and level of detail passed.');
+console.log('Shops, health, driving impacts, respawn, camera and level of detail passed.');
+const play=instance();
+play(`
+  assert.equal(job,null);assert.equal(wp,null);
+  assert.equal(catalog.length,8);
+  const simulate=t=>{for(let k=0;k<round(t*120);k++)step(1/120)};
+  for(let i=0;i<landingSpots.length;i++){
+    const [label,x,z]=landingSpots[i];
+    assert(!blocked(x,z,.3),label+' blocked');
+  }
+  for(const v of venues) {
+    for(let i=265;i<=276;i+=.3)assert(!blocked(v.x,i,.34),'Door blocked '+v.name);
+  }
+  for(let [x,z,i] of [[-414,-276,7],[318,103,6],[251,32,5],[-358,40,3]]){
+    const id=landingSpots.findIndex(([,a,b])=>a===x&&b===z);
+    travel(id);assert.equal(avatar.model,-1);
+    let veh=nearVehicle();assert(veh,'No vehicle '+i);
+    if(i===3)assert(veh.model===3||veh.model===4);else assert.equal(veh.model,i);
+    beginEntry();assert(entry);simulate(.7);assert(driving());
+    const from={...avatar};
+    held.add('w');simulate(i===7?4:.93);held.clear();draw(playTime);
+    assert(dist(avatar,from)>1.2,'No movement '+i);
+    if(i===7)assert(avatar.y>5,'Takeoff');
+    if(i===6)assert(atSea(avatar));
+    avatar.v=0;avatar.y=0;toggleCar();
+    resetAlert();
+  }
+  console.log('Vehicles, dock, runway and doors OK');
+  // Freely selected timed capers and non-automatic progression.
+  summon();avatar.model=0;
+  for(let r of heists){
+    setJob(routes.indexOf(r));
+    Object.assign(avatar,r.points[0]);stepJob();
+    assert(puzzle);assert.equal(app,'prism');
+    for(let s of puzzle.pattern)selectShape(s);
+    assert.equal(job.stage,1);assert(wanted);
+    for(let t of r.points.slice(1)){
+      assert(!blocked(t.x,t.z,1.3));Object.assign(avatar,t);stepJob();
+    }
+    assert.equal(job,null);resetAlert();
+  }
+  const bank=venues[0];
+  travel(landingSpots.findIndex(([n])=>n===bank.name));
+  held.add('w');simulate(1.95);held.clear();simulate(.05);
+  assert.equal(insidePlace(),bank);interact();assert.equal(app,'venue');
+  const before=save.cash;menuAction('deposit');assert.equal(save.cash,before-50);
+  menuAction('withdraw');assert.equal(save.cash,before);menuAction('mini');
+  for(const k of puzzle.pattern)selectShape(k);
+  assert(save.cash>before&&wanted>0);resetAlert();
+  phone('clock');menuAction('cycle','1',1);step(.1);assert.equal(save.hour,12);
+  menuAction('cycle','2',2);step(.1);assert.equal(save.hour,22);
+  phone('');travel(0);assert(!driving());
+  for(const type of ['palm','lamp']){
+    const o=[...scenery.values()].flat().find(p=>p.type===type);
+    topple(o,0);assert(!o.down);
+    avatar.model=5;topple(o,0);assert(!o.down);
+    assert(walkingObstacle(o.x,o.z,o.x+1,o.z));
+    avatar.model=0;avatar.integrity=100;topple(o,0);assert(o.down);
+    assert(tiltObject(o).count>0);avatar.model=-1;
+    playTime+=1;assert(tiltObject(o).count>0);
+  }
+  resetAlert();
+  const t=traffic[0];Object.assign(avatar,{x:t.x,z:t.z+2.5,v:0,model:-1});
+  takeCar(t);assert.equal(avatar.loan,true);assert(t.gone>playTime);assert(wanted);
+  const prior=save.cash;avatar.integrity=1;damageAt=-10;dent(13);
+  assert(burst&&downUntil);assert.equal(save.cash,prior-50);simulate(3.2);
+  assert(!burst&&!downUntil);assert.equal(save.hp,100);
+  const original=camYaw;held.add('arrowright');simulate(.2);held.clear();assert(camYaw>original);
+  travel(0);camYaw=0;canvas.setPointerCapture=()=>{};
+  canvas.onpointerdown({pointerId:6,clientX:0,clientY:0,pointerType:'touch'});
+  canvas.onpointermove({pointerId:6,clientX:120,clientY:0});assert(camYaw>0);
+  Object.assign(avatar,{x:310,z:-45,model:-1,a:0});
+  assert(atSea(avatar));draw(playTime);
+  held.add('shift');held.add('w');simulate(.8);assert(stamina<100);held.clear();draw(playTime);
+  assert(nearSolid(323,118,1,326,118));
+  friend={model:4,x:311,z:100,a:0,y:0};
+  assert(nearSolid(312,100,.42,314,100));
+  // The collision must stop movement, including a rotated friend's vehicle.
+  Object.assign(avatar,{x:316,z:100,v:4,model:-1});
+  friend.a=PI/2;
+  for(let n=0;n<200;n++)moveBody(avatar,-.04,0,1/120);
+  assert(avatar.x>313.4&&avatar.x<313.7);
+  friend=null;
+  save.cash=14;save.bank=100;loseLife(false);assert.equal(save.cash,0);assert.equal(save.bank,100);
+  simulate(3.2);
+  travel(landingSpots.findIndex(([s])=>s==='Oficina 77'));
+  held.add('w');simulate(1.7);held.clear();interact();assert.equal(app,'venue');
+  save.cash=500;
+  for(const key of ['motor','grip','stripe'])menuAction('upgrade',key);
+  assert.equal(save.cash,125);assert(readProgress().tuning[save.model].grip);
+  phone('');summon();damageAt=-5;dent(11);assert(avatar.dents.length);
+  assert(bodyFor(avatar,true).count>0);avatar.v=0;repair();assert.equal(avatar.integrity,100);
+  assert.equal(avatar.dents.length,0);
+  assert.throws(()=>decodeTicket('bad','A'));
+  const description='v=0'+String.fromCharCode(10)+'m=application 9 test';
+  assert.equal(decodeTicket('AZUL-A-'+btoa(description),'A').sdp,description);
+  console.log('Clock, pursuits, entry, death, structures, swim, cash, heists and controls OK');
+`);

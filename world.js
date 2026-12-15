@@ -10,10 +10,23 @@ const routes=[
   ['Festivalnatten','Kör utrustningen från marknaden till strandfesten.',480,0,[[0,-80],[-80,0],[-80,160],[80,160],[160,80],[240,80]]],
   ['Costa Grand Prix','Sista loppet går runt hela ön. Håll farten genom kurvorna.',950,109,[[240,0],[240,-240],[0,-240],[-240,-240],[-240,0],[-240,240],[0,240],[240,240],[240,0]]]
 ].map(([title,desc,pay,limit,points,mode])=>({title,desc,pay,limit,points:points.map(p=>point(...p)),mode}));
+const tourCount=routes.length;
+const heists=[
+  ['Prisma',720,80,[[240,0],[160,0],[160,80],[-80,80],[-320,80],[-360,40]],'Hämta prismat och kör det till motorarenan.'],
+  ['Nattglöd',980,92,[[-360,-160],[-400,-240],[-480,-240],[-480,80],[-400,160],[-240,240],[80,240]],'Ta tillbaka nattens stjärna vid observatoriet och nå marinan.'],
+  ['Guldvågen',1450,106,[[-480,160],[-480,0],[-160,0],[-160,-160],[80,-160],[240,-160],[240,240]],'Hämta festivalguldet i västhamnen och nå festen i söder.']
+].map(([title,pay,limit,points,desc],k)=>({title,pay,limit,points:points.map(p=>point(...p)),desc,heist:true,k}));
+routes.push(...heists);
+const tourDone=()=>save.done.filter(i=>i<tourCount).length;
 const duelRoute={title:'Strandduellen',points:[[240,-80],[240,-160],[80,-160],[80,0],[240,0],[240,-80]].map(p=>point(...p))};
 const tokens=[[252,-160],[187,-261],[-183,-184],[-138,106],[20,-54],[215,104],[-240,0],[0,240],[80,80],[283,58],[-80,-80],[160,240]].map(p=>point(...p));
 const locations=[['Stranden',241,40],['Pariserhjulet',258,-160],['Fyren',180,-257],['Marinan',-80,242],['Solparken',40,-57],['Centrum',0,0],['Marknaden',-160,80]];
+locations.push(['Motorarenan',-360,40],['Observatoriet',-360,-160],['Västhamnen',-480,160],['Västra kajen',-480,-80]);
 function district({x,z}){
+  if(z< -263&&x< -102)return 'Aeroporto';
+  if(z>253&&x< -275)return 'Vila Mar';
+  if(x< -395&&z< -70)return 'Bairro Alto';
+  if(x<-249)return z>=80?'Porto Oeste':z< -80?'Mirante':'Nova Costa';
   return z<-246?'Farol':x>249?'Praia Azul':z>=200?'Marina':x>=199?'Costa do Sol':x<-117?'Vila Velha':z<-120?'Norte':'Centro';
 }
 // Vital kiosks stand along the west pavements. The map points to the counter.
@@ -35,7 +48,7 @@ function buyKit(){
   if(!canShop())return notify('Stanna vid butikens gröna plustecken');
   if(save.kits>=kitLimit)return notify('Väskan är full');
   if(save.cash<kitPrice)return notify('Du behöver '+cost(kitPrice-save.cash)+' till');
-  save.kits++;save.cash-=kitPrice;persist();
+  save.kits++;transact(-kitPrice,'Vital · medkit');persist();
   tone(720,.1);tone(950,.14,.045,'sine',.08);
   notify('Medkit köpt  ·  −'+cost(kitPrice));
 }
@@ -48,56 +61,25 @@ function heal(){
   notify('Medkit  ·  +'+hp+' HP');
 }
 function impact(speed){
-  if(duel||speed<12)return;
+  if(duel)return;
+  dent(clamp(round(speed*.86),5,50));
+  if(downUntil||speed<12)return;
   const damage=clamp(round((speed-8)*1.25),6,45);
   save.hp=max(0,save.hp-damage);
-  if(!save.hp){
-    const s=nearestShop();
-    save.hp=100;avatar.v=0;
-    summon();
-    Object.assign(avatar,{x:s.x+5,z:s.z,a:0});
-    camYaw=0;hitDelay=2;
-    if(job?.route.limit)setJob(job.i);
-    notify('Tillbaka vid Vital · full hälsa',3500);
-  }else notify('Krock  ·  −'+damage+' HP'+(save.kits?'  ·  Tryck på väskan':''));
+  redAt=playTime;
+  if(!save.hp)return loseLife(false);
+  notify('Krock  ·  −'+damage+' HP'+(save.kits?'  ·  Tryck på väskan':''));
   persist();
-}
-
-// The arcade game is local. Only floating bonus stars react to a pulse.
-const stars=[];
-for(const shop of shops)for(const d of [14,-14,-26])
-  stars.push({x:shop.x+(d===-26?14:7),z:shop.z+d,until:0});
-for(let i=-5;i<=5;i++)stars.push({x:254,z:36*i+12,until:0});
-let flash=null;
-function pulse(){
-  if(!started||app||driving()||atSea(avatar)||photoMode||duel)return;
-  if(flash&&playTime-flash.at<.28)return;
-  const o=avatar,dx=sin(camYaw),dz=-cos(camYaw);
-  const from=[o.x-dz*.32,o.y+1.23,o.z+dx*.32];
-  const view=getView();
-  let selected=null,best=1.5;
-  for(const s of stars){
-    if(s.until>playTime||dist(o,s)>28)continue;
-    const [x,y,z]=project(view,[s.x,2.1,s.z]);
-    const score=hypot(x,y);
-    if(z<4||abs(x)>.94||abs(y)>.92||score>best)continue;
-    selected=s;best=score;
-  }
-  const to=selected?[selected.x,2.1,selected.z]:[o.x+dx*8,o.y+1.55,o.z+dz*8];
-  flash={from,to,at:playTime,bonus:!!selected};
-  pulseSound();
-  if(selected){
-    selected.until=playTime+24;save.cash+=10;persist();
-    tone(950,.16,.045,'sine',.11);tone(1350,.14,.03,'sine',.19);
-    notify('Stjärnträff   +10 S',1050);
-  }
 }
 
 const saveKey='samba.v1';
 function readProgress(){
   try{return JSON.parse(localStorage.getItem(saveKey))||{}}catch{return {}}
 }
-const save=Object.assign({cash:100,hp:100,kits:0,done:[],owned:[0],model:0,colors:[0,1,2],found:[],best:{},sound:true,radio:0,graphics:0,steer:1,posts:[],likes:[],hour:16.5},readProgress());
+const save=Object.assign({cash:100,bank:0,tuning:{},gems:0,ledger:[],earned:0,spent:0,cycle:'auto',condition:[],hp:100,kits:0,done:[],owned:[0],model:0,colors:[0,1,2],found:[],best:{},sound:true,radio:0,graphics:0,steer:1,posts:[],likes:[],hour:16.5},readProgress());
+if(save.model>5)save.model=0;
+save.colors=catalog.map((_,i)=>save.colors[i]??[0,1,2,5,2,1,1,0][i]);
+save.condition=catalog.map((_,i)=>clamp(save.condition?.[i]??100,0,100));
 save.hp=Number.isInteger(save.hp)?clamp(save.hp,1,100):100;
 save.kits=Number.isInteger(save.kits)?clamp(save.kits,0,kitLimit):0;
 let storageWarning=false;
@@ -105,36 +87,39 @@ function persist(){
   try{localStorage.setItem(saveKey,JSON.stringify(save))}
   catch{if(!storageWarning){storageWarning=true;notify('Kunde inte spara på enheten')}}
 }
-const avatar={x:242,z:42,a:0,v:0,model:save.model,color:save.colors[save.model],y:0,vy:0,step:0};
+const avatar={x:242,z:42,a:0,v:0,model:save.model,color:save.colors[save.model],integrity:save.condition[save.model],y:0,vy:0,step:0};
 const parked=[],traffic=[],crowd=[];
 let personal=null,started=false,paused=false,app='',photoMode=false,playTime=0;
 let job=null,wp=null,camYaw=0,camPitch=0,lookTimeout=0,drift=0,hitDelay=0,zoom=1;
 let duel=null,toastEnd=0;
 const held=new Set(),stick={x:0,y:0};
 const driving=()=>avatar.model>=0;
-const onLand=p=>p.x>=-280&&p.x<=302&&abs(p.z)<=302;
+const onLand=p=>(p.x>=-526&&p.x<=306&&abs(p.z)<=306)||onPier(p);
 const atSea=p=>!onLand(p);
-const street=v=>clamp(round(v/80)*80,-240,240);
-const onRoad=p=>min(abs(p.x-street(p.x)),abs(p.z-street(p.z)))<8&&max(abs(p.x),abs(p.z))<=248;
+const street=(v,minRoad=-240)=>clamp(round(v/80)*80,minRoad,240);
+const avenue=x=>street(x,-480);
+const onRoad=p=>min(abs(p.x-avenue(p.x)),abs(p.z-street(p.z)))<8&&p.x>=-488&&p.x<=248&&abs(p.z)<=248;
 function nearestRoad(p){
-  let x=clamp(p.x,-240,240),z=clamp(p.z,-240,240);
-  return abs(x-street(x))<abs(z-street(z))?point(street(x),z):point(x,street(z));
+  let x=clamp(p.x,-480,240),z=clamp(p.z,-240,240);
+  return abs(x-avenue(x))<abs(z-street(z))?point(avenue(x),z):point(x,street(z));
 }
 function setupPopulation(){
   for(let i=0;i<32;i++){
     let z=-206+floor(i/7)*80;
     parked.push({x:i%7*80-240+6,z,a:0,model:i%3,color:(i+2)%8});
   }
-  for(let i=0;i<39;i++){
+  parked.push({x:-354,z:38,a:0,model:3,color:5},{x:-366,z:38,a:0,model:4,color:2});
+  for(let i=0;i<49;i++){
     let horizontal=i%2,dir=i%4<2?1:-1,lane=(i%7-3)*80+(horizontal?dir:-dir)*2.22;
-    let pos=random()*480-240;
-    let car={x:horizontal?pos:lane,z:horizontal?lane:pos,a:horizontal?dir*PI/2:dir<0?0:PI,
-      v:9+random()*5,model:i%5===1?1:i%7===1?2:0,color:i%8};
+    if(i>=39&&!horizontal)lane=-480+i%3*80+dir*2.22;
+    let pos=horizontal?random()*720-480:random()*480-240;
+    let car={occupied:true,x:horizontal?pos:lane,z:horizontal?lane:pos,a:horizontal?dir*PI/2:dir<0?0:PI,
+      v:9+random()*5,model:i%11===1?3:i%17===2?4:i%5===1?1:i%7===1?2:0,color:i%8};
     if(dist(car,avatar)>24)traffic.push(car);
   }
-  for(let i=0;i<75;i++){
+  for(let i=0;i<96;i++){
     let dir=i%2===0?1:-1;
-    crowd.push({x:i%4===0?254:(i%6-3)*80+10.2,z:random()*471-235,a:dir===1?PI:0,v:1.04+random(),style:i%6});
+    crowd.push({x:i>=75?-480+(i%3)*80+10.2:i%4===0?254:(i%6-3)*80+10.2,z:random()*471-235,a:dir===1?PI:0,v:1.04+random(),style:i%6});
   }
 }
 function blocked(x,z,r){
@@ -143,31 +128,36 @@ function blocked(x,z,r){
   return false;
 }
 function nearVehicle(){
-  let best=4.9,v=null;
+  let best=6.4,v=null;
   for(let o of parked){let d=dist(o,avatar);if(d<best){best=d;v=o}}
+  for(let o of traffic){
+    if(o.hiddenByHost||o.gone>playTime)continue;
+    let d=dist(o,avatar);if(d<best){best=d;v=o}
+  }
   return v;
 }
-function toggleCar(){
+function toggleCar(chosen=null){
   if(duel)return notify('Slutför loppet först');
   const p=avatar;
   if(driving()){
+    if(p.y>1)return notify('Landa först');
     if(abs(p.v)>3)return notify('Stanna bilen för att gå ur');
     let exit;
     for(let i of [-1,1,0,2]){
-      let [x,z]=rotate(i===0||i===2?0:i*1.77,i===0?3.1:i===2?-3.1:0,p.a);
-      if(!blocked(p.x+x,p.z+z,.36)){exit=point(p.x+x,p.z+z);break}
+      const [w,d]=sizeOf(p.model);
+      let [x,z]=rotate(i===0||i===2?0:i*(w+.76),i===0?d+.85:i===2?-d-.85:0,p.a);
+      if(!blocked(p.x+x,p.z+z,.36)&&!walkingObstacle(p.x+x,p.z+z)&&!nearSolid(p.x+x,p.z+z,.36,p.x,p.z)){exit=point(p.x+x,p.z+z);break}
     }
     if(!exit)return notify('Flytta bilen en bit');
-    let car={x:p.x,z:p.z,a:p.a,model:p.model,color:p.color};
-    if(p.loan==null)personal=car;
-    else car.loan=p.loan;
-    parked.push(car);Object.assign(p,exit,{model:-1,v:0,loan:null,y:0,vy:0});
-    camYaw=p.a;notify('Till fots · blixten eller F för stjärnjakt');
+    idleTransport();Object.assign(p,exit,{model:-1,v:0,loan:null,y:0,vy:0});
+    camYaw=p.a;notify('Till fots · använd E vid ett fordon');
   }else{
-    let car=nearVehicle();
-    if(!car)return notify('Gå närmare en parkerad bil');
+    let car=chosen||nearVehicle();
+    if(!car)return notify('Gå närmare en bil');
+    if(car.occupied)return takeCar(car);
+    if(!parked.includes(car))return;
     parked.splice(parked.indexOf(car),1);
-    Object.assign(p,car,{loan:car===personal?null:true,v:0,y:0,vy:0});
+    Object.assign(p,car,{dents:car.dents||[],integrity:car.integrity??100,loan:car===personal?null:true,v:0,y:0,vy:0});
     if(car===personal)personal=null;
     camYaw=p.a;notify(catalog[p.model].name);
   }
@@ -176,13 +166,13 @@ function toggleCar(){
 function summon(model=save.model){
   if(duel)return;
   if(personal){parked.splice(parked.indexOf(personal),1);personal=null}
-  if(avatar.loan){
-    parked.push({x:avatar.x,z:avatar.z,a:avatar.a,model:avatar.model,color:avatar.color,loan:true});
+  if(driving()&&avatar.loan&&avatar.y<1){
+    parked.push({x:avatar.x,z:avatar.z,a:avatar.a,model:avatar.model,color:avatar.color,integrity:avatar.integrity,dents:avatar.dents,loan:true});
   }
   let pos=nearestRoad(avatar);
-  const a=pos.x===street(pos.x)?0:PI/2;
+  const a=pos.x===avenue(pos.x)?0:PI/2;
   if(a===0)pos.x+=2;else pos.z+=2;
-  Object.assign(avatar,pos,{a,v:0,model,color:save.colors[model],y:0,vy:0,loan:null});
+  Object.assign(avatar,pos,{a,v:0,model,dents:[],integrity:save.condition[model],color:save.colors[model],y:0,vy:0,loan:null});
   camYaw=a;camPitch=0;drift=0;lookTimeout=0;
 }
 function setJob(index){
@@ -200,6 +190,8 @@ function taskHint(){
   let j=current();
   if(duel&&duel.count>0)return 'Start om '+Math.ceil(duel.count);
   if(!j)return wp?(shops.includes(wp)?'Butik · Vital':'Egen markering'):'Välj uppdrag i mobilen';
+  if(j.route.heist&&j.declined&&dNearGoal())return 'Öppna Kupper för att fortsätta';
+  if(j.route.heist)return j.stage?'Flykt · '+j.stage+' / '+(j.route.points.length-1):'Kör till den första porten';
   if(j.route.mode==='foot'&&j.stage>0&&driving())return 'Gå ur bilen och fortsätt till fots';
   if(lastStep()&&j.route.mode==='photo'&&dist(avatar,target())<15)return 'Ta en bild med mobilens kamera';
   return 'Port '+(j.stage+1)+' / '+j.route.points.length;
@@ -212,20 +204,24 @@ function stepJob(photo=false){
   if(lastStep()&&j.route.mode==='photo'){if(!photo||d>15)return}
   else if(d>(driving()?9.6:5.7))return;
   if(j.route.mode==='foot'&&j.stage>0&&driving())return;
-  if(j.route.limit&&!driving())return;
+  if(j.route.limit&&!groundCar())return;
+  if(j.route.heist&&j.stage===0&&!j.solved){
+    if(!app&&!photoMode&&!j.declined){avatar.v=0;beginPuzzle(j)}
+    return;
+  }
   j.stage++;tone(560,.12);
   if(j.stage<j.route.points.length)return;
   if(duel){finishRace(true);return}
   const i=j.i,r=j.route,first=!save.done.includes(i);
   if(first)save.done.push(i);
   if(r.limit)save.best[i]=min(save.best[i]||Infinity,j.elapsed);
-  let cash=first?r.pay:round(r.pay*.5);save.cash+=cash;
+  let cash=first?r.pay:round(r.pay*.5);transact(cash,r.title);
   job=null;persist();tone(880,.31);
-  notify((save.done.length===routes.length&&first?'Hela turnén klar! ':r.title+' klar! ')+'+'+cash+' S',4400);
-  if(first&&i+1<routes.length&&!save.done.includes(i+1))setJob(i+1);
+  notify((tourDone()===tourCount&&!r.heist&&first?'Hela turnén klar! ':r.title+' klar! ')+'+'+cash+' S',4400);
+  
 }
 function startRace(host){
-  wp=null;job=null;summon();
+  wp=null;job=null;resetAlert();summon();
   Object.assign(avatar,{x:host?238:242,z:42,a:0,v:0});camYaw=0;
   duel={route:duelRoute,stage:0,elapsed:0,count:3.3};
   phone('');notify('Strandduellen · följ portarna');
@@ -237,18 +233,26 @@ function finishRace(won){
   duel=null;
 }
 function jump(){
-  if(!driving()&&avatar.y<=0&&onLand(avatar))avatar.vy=5.1;
+  if(!downUntil&&!entry&&!driving()&&avatar.y<=0&&onLand(avatar))avatar.vy=5.1;
 }
 function updateTraffic(dt){
   for(let c of traffic){
+    if(entry?.o===c||c.gone>playTime||c.hiddenByHost)continue;
+    if(c.gone){c.gone=0;if(abs(sin(c.a))>.5)c.x=avatar.x< -120?240:-480;else c.z=avatar.z<0?240:-240}
     let x=sin(c.a),z=-cos(c.a);
     let dx=avatar.x-c.x,dz=avatar.z-c.z,along=dx*x+dz*z;
-    if(abs(dx*z-dz*x)<2.05&&along>0&&along<6)continue;
+    if(friend&&friend.y<2.6&&vehicleContact(c.x+x*3,c.z+z*3,.97,friend))continue;
+    if(avatar.y<2.6&&((abs(dx*z-dz*x)<2.05&&along>0&&along<5.4)||(!driving()&&dx*dx+dz*dz<4.75**2)))continue;
     c.x+=dt*c.v*x;c.z+=dt*c.v*z;
-    if(abs(c.x)>247)c.x=-Math.sign(c.x)*246.9;
+    if(c.x>247)c.x=-486.9;else if(c.x< -487)c.x=246.9;
     if(abs(c.z)>247)c.z=-Math.sign(c.z)*246.9;
   }
   for(let c of crowd){
+    if(c.dead){
+      if(playTime-c.at<45||dist(avatar,c)<70)continue;
+      c.dead=false;c.z=avatar.z<0?230:-230;
+    }
+    if(dialogue===c&&app==='talk')continue;
     c.z-=cos(c.a)*dt*c.v;
     if(abs(c.z)>239)c.a=c.z>0?0:PI;
   }
@@ -256,7 +260,12 @@ function updateTraffic(dt){
 function step(dt){
   let p=avatar;
   playTime+=dt;
-  save.hour=(save.hour+dt*.031)%24;
+  if(downUntil){
+    if(playTime>=downUntil)respawn();
+    return;
+  }
+  if(entry){animateEntry(dt);return}
+  if(save.cycle==='auto')save.hour=(save.hour+dt*.031)%24;
   let j=current();
   if(duel&&duel.count>0)duel.count-=dt;
   else if(j&&(j.stage>0||duel)){
@@ -266,31 +275,45 @@ function step(dt){
   updateTraffic(dt);
   const key=(a,b)=>held.has(a)||held.has(b)?1:0;
   let gas=clamp(key('w','arrowup')-key('s','arrowdown')-stick.y,-1,1);
-  let turn=clamp(key('d','arrowright')-key('a','arrowleft')+stick.x,-1,1);
+  let turn=clamp(Number(held.has('d'))-Number(held.has('a'))+stick.x,-1,1);
+  const rotateKey=Number(held.has('arrowright'))-Number(held.has('arrowleft'));
+  if(rotateKey&&!app){camYaw+=rotateKey*dt*1.98*save.steer;lookTimeout=1.4}
   const slide=key(' ','shift');
   if(app||photoMode||duel?.count>0){turn=0;gas=0}
   lookTimeout-=dt;hitDelay-=dt;
   let dx=0,dz=0;
   if(driving()){
-    let car=catalog[p.model],speed=abs(p.v),road=onRoad(p),top=road?car.speed:p.model===1?29:17;
+    let car=catalog[p.model],speed=abs(p.v),road=onRoad(p)||boat()||plane()||runway(p),top=road?car.speed:p.model===1?29:17;
+    const upgrades=p.loan||duel?{}:(save.tuning[p.model]||{});
+    if(boat())top=car.speed;
+    const health=duel?1:clamp((p.integrity??100)/100,0,1);
+    top*=.39+.61*health;
+    const grip=car.grip*(upgrades.grip?1.13:1)*(road?1:p.model===1?.92:.78);
     let brake=gas*p.v<0;
     const kick=1+.38*max(0,1-speed/15);
-    p.v+=gas*(brake?37:car.acc*kick)*dt;
+    p.v+=gas*(brake?37*grip:car.acc*(upgrades.motor?1.22:1)*kick*(.48+.52*health)*(1-.24*speed/car.speed))*dt;
+    if(health===0)p.v=0;
     let friction=slide?21:gas?.78:6.25;
     p.v=Math.sign(p.v)*max(0,abs(p.v)-friction*dt);
     if(p.v>top)p.v=max(top,p.v-dt*21);
-    p.v=max(-12,p.v);
-    const yawRate=slide?2.67:2.06/(1+speed*.019);
+    p.v=max(-12,min(car.speed,p.v));
+    if(plane()){flightStep(dt,gas);if(downUntil)return}
+    const yawRate=slide?2.67:2.06*grip/(1+speed*.019);
     const steer=turn*save.steer*clamp(abs(p.v)/2.6,0,1)*Math.sign(p.v)*yawRate;
     p.steering=mix(p.steering||0,turn*.34,1-exp(-dt*22));
     p.braking=slide||brake?1:0;
     p.a+=steer*dt;
-    drift=mix(drift,slide?steer*.195:turn*speed*.0008,1-exp(-dt*12));
+    drift=mix(drift,slide?steer*.215:turn*speed*.0016/grip,1-exp(-dt*11*grip));
     dx=sin(p.a-drift)*p.v*dt;dz=-cos(p.a-drift)*p.v*dt;
     if(lookTimeout<0)camYaw+=delta(camYaw,p.a-drift*.32)*(1-exp(-11.5*dt));
   }else{
-    let mag=min(1,hypot(turn,gas)),running=slide||hypot(stick.x,stick.y)>.82;
-    p.v=(onLand(p)?running?7.4:4.2:3.15)*mag;
+    const mag=min(1,hypot(turn,gas)),swim=atSea(p);
+    if(stamina>27)exhausted=false;
+    const running=!exhausted&&mag>.1&&(slide||hypot(stick.x,stick.y)>.82);
+    stamina=clamp(stamina+(running?-14:10)*dt,0,100);
+    if(!stamina)exhausted=true;
+    p.v=(swim?running?4.7:2.8:running?7.4:4.2)*mag;
+    if(mag>.1)danceUntil=0;
     if(mag>.01){
       let dir=camYaw+atan2(turn,gas);
       p.a+=delta(p.a,dir)*(1-exp(-dt*29));dx=sin(dir)*p.v*dt;dz=-cos(dir)*p.v*dt;
@@ -299,28 +322,12 @@ function step(dt){
     p.vy-=dt*12;p.y=max(0,p.y+p.vy*dt);if(!p.y)p.vy=0;
   }
   if(lookTimeout<0)camPitch*=exp(-dt*4);
-  let radius=driving()?1.4:.35;
-  function can(x,z){return !blocked(x,z,radius)&&(driving()?onLand({x,z}):abs(x)<=377&&abs(z)<=377)}
-  let old=point(p.x,p.z),hit=false;
-  if(can(p.x+dx,p.z))p.x+=dx;else hit=abs(dx)>.01;
-  if(can(p.x,p.z+dz))p.z+=dz;else hit=hit||abs(dz)>.01;
-  if(driving()){
-    for(let arr of [parked,traffic])for(let o of arr){
-      if(abs(o.x-p.x)>5||abs(o.z-p.z)>5)continue;
-      let x=p.x-o.x,z=p.z-o.z;
-      if(abs(x*cos(o.a)+z*sin(o.a))<1.88&&abs(-x*sin(o.a)+z*cos(o.a))<3.82&&dist(o,p)<dist(o,old)){
-        Object.assign(p,old);hit=true;break;
-      }
-    }
-    if(hit){
-      if(abs(p.v)>6&&hitDelay<=0){tone(73,.24);hitDelay=.85;impact(abs(p.v))}
-      p.v*=-.16;drift=0;
-    }
-  }
-  if(driving()&&!hit)p.roll=((p.roll||0)+p.v*dt)%900;
+  moveBody(p,dx,dz,dt);
+  if(downUntil)return;
+  cityStep(dt);if(downUntil)return;
   tokens.forEach((v,i)=>{
     if(!save.found.includes(i)&&dist(v,p)<3.35){
-      save.found.push(i);save.cash+=90;persist();tone(990,.26);
+      save.found.push(i);transact(90,'Solmärke');persist();tone(990,.26);
       notify('Solmärke '+save.found.length+' / '+tokens.length+'   +90 S');
     }
   });
@@ -330,10 +337,10 @@ function step(dt){
 // Street routes for the minimap and mobile GPS.
 function pathTo(a,b){
   if(!b)return [];
-  let A=nearestRoad(a),B=nearestRoad(b),v=A.x===street(A.x),w=B.x===street(B.x);
+  let A=nearestRoad(a),B=nearestRoad(b),v=A.x===avenue(A.x),w=B.x===avenue(B.x);
   let path=[a,A];
   if(v!==w)path.push(v?point(A.x,B.z):point(B.x,A.z));
   else if(v&&A.x!==B.x){let z=street((A.z+B.z)*.5);path.push(point(A.x,z),point(B.x,z))}
-  else if(!v&&A.z!==B.z){let x=street((A.x+B.x)*.5);path.push(point(x,A.z),point(x,B.z))}
+  else if(!v&&A.z!==B.z){let x=avenue((A.x+B.x)*.5);path.push(point(x,A.z),point(x,B.z))}
   return [...path,B,b];
 }

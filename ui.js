@@ -1,7 +1,11 @@
 const paths={
   kit:'M3 7h18v13H3zM8 7V4h8v3M9 13.5h6M12 10.5v6',
   heart:'M12 21 3.9 13A5.88 5.88 0 0 1 12 4.5 5.88 5.88 0 0 1 20.1 13Z',
-  spark:'M14 2 4 14h7l-1 8 10-12h-7z',
+  trips:'M3 9 21 3l-6 18-3-8-9-4z',
+  wallet:'M3 7l14-4v4M3 7h18v13H3zM21 11h-7v5h7M17 13.5h.3',
+  clock:'M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M12 6v6l4 2',
+  heists:'M2 9l5-6h10l5 6-10 12zM2 9h20M12 21 8 9l4-6 4 6-4 12',
+
   phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M11 18h2',
   pause:'M8 5v14M16 5v14',back:'M15 5l-7 7 7 7',x:'M5 5l14 14M19 5L5 19',
   gas:'M6 4q0-2 2-2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2zM10 6v12M14 6v12',
@@ -24,6 +28,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.datase
 const apps={
   map:['Karta','#0da985'],missions:['Uppdrag','#eb8b38'],feed:['Onda','#ed5377'],
   camera:['Kamera','#293956'],car:['Garage','#3679d8'],online:['Vänner','#7853e2'],
+  trips:['Resor','#d4613d'],heists:['Kupper','#98366b'],wallet:['Plånbok','#17795e'],clock:['Klocka','#233046'],
   radio:['Radio','#de5549'],settings:['Val','#5a7784'],guide:['Guide','#18728e']
 };
 const timeText=()=>[floor(save.hour),floor((save.hour%1)*60)].map(n=>String(n).padStart(2,'0')).join(':');
@@ -32,16 +37,19 @@ function notify(s,ms=2800){
   $('toast').textContent=s;$('toast').hidden=false;toastEnd=performance.now()+ms;
 }
 function drawMap(el,big){
-  let g=el.getContext('2d'),n=el.width,k=n/(big?680:205);
-  let p=big?point(0,0):avatar;
+  let g=el.getContext('2d'),n=el.width,k=n/(big?918:205);
+  let p=big?point(-102,0):avatar;
   g.setTransform(k,0,0,k,n/2-p.x*k,n/2-p.z*k);
   g.fillStyle='#13566a';g.fillRect(p.x-500,p.z-500,1000,1000);
-  g.fillStyle='#b8a585';g.fillRect(-287,-307,594,614);
-  g.fillStyle='#283b48';g.fillRect(-249,-249,498,498);
+  g.fillStyle='#b8a585';g.fillRect(-527,-307,834,614);
+  g.fillStyle='#283b48';g.fillRect(-489,-249,738,498);
   g.fillStyle='#3d7a66';for(let a of parks)g.fillRect(a.x-31,a.z-31,62,62);
   g.fillStyle='#354c5a';for(let a of blocks)g.fillRect(a.x-a.w,a.z-a.d,2*a.w,2*a.d);
   g.fillStyle='#86939b';
-  for(let i=-240;i<=240;i+=80){g.fillRect(i-6,-246,12,492);g.fillRect(-246,i-6,492,12)}
+  for(let i=-480;i<=240;i+=80)g.fillRect(i-6,-246,12,492);
+  for(let i=-240;i<=240;i+=80)g.fillRect(-486,i-6,732,12);
+  g.fillStyle='#192837';g.fillRect(-470,-291,365,20);g.fillRect(297,101,22,6);
+  for(let v of venues){g.fillStyle='#'+v.color.toString(16).padStart(6,'0');g.fillRect(v.x-9,v.z-7,18,14)}
   const line=pathTo(avatar,target());
   if(line.length){
     g.beginPath();for(let {x,z} of line)g.lineTo(x,z);g.lineJoin='round';
@@ -52,7 +60,7 @@ function drawMap(el,big){
   }
   if(big){
     g.font='bold 19px sans-serif';g.textAlign='center';
-    for(let [s,x,z] of [['VILA VELHA',-141,-130],['CENTRO',36,44],['MARINA',-49,286],['FAROL',135,-266]]){
+    for(let [s,x,z] of [['FLYGPLATS',-310,-275],['MIRANTE',-361,-135],['BAIRRO ALTO',-387,-191],['PORTO OESTE',-389,135],['VILA VELHA',-141,-130],['CENTRO',36,44],['MARINA',-49,286],['FAROL',135,-266]]){
       g.fillStyle='#132738';g.fillText(s,x,z+2);g.fillStyle='#fff';g.fillText(s,x,z);
     }
   }
@@ -63,6 +71,8 @@ function drawMap(el,big){
     dotAt(s,'#008166',big?9:10);
     g.fillStyle='#b4ffdf';g.fillRect(s.x-a,s.z-a*.27,2*a,a*.54);g.fillRect(s.x-a*.27,s.z-a,a*.54,2*a);
   }
+  for(let o of patrols)dotAt(o,'#599aff',5);
+  for(let o of parked)if(o.model>=5)dotAt(o,'#ffc399',5);
   if(personal)dotAt(personal,'#a69bff');
   if(friend)dotAt(friend,'#ff9348',7);
   if(target())dotAt(target(),'#76ffce',8);
@@ -100,9 +110,11 @@ function renderPosts(){
 }
 function onlinePage(){
   let n=network;
+  if(['local','prepare','offer','answer'].includes(n.state))return localPage();
   if(n.state==='off')return card('Spela med en vän',para('Skapa ett privat rum för två eller skriv in din väns rumskod.')+
     btn('Skapa rum','host','primary wide')+'<input autocomplete="off" placeholder="Rumskod" aria-label="Rumskod" id="code" maxlength="8">'+btn('Anslut','join','wide')+
-    (n.error?para(n.error):''))+para('Ansluter via PeerJS och WebRTC. Dela bara koden med en vän du känner. Direktanslutning kan visa din IP-adress för den andra spelaren.');
+    (n.error?para(n.error):''))+
+    (window.RTCPeerConnection?btn('Samma wifi · utan rumskod','local','wide'):'')+para('Ansluter via PeerJS och WebRTC. Dela bara koden med en vän du känner. Direktanslutning kan visa din IP-adress för den andra spelaren.');
   let html=n.state==='waiting'?card('Väntar på en vän','<h2 class="code">'+n.code+'</h2>'+btn('Kopiera kod','copy','primary wide')+para('Din vän öppnar Vänner och anger koden. Du kan köra under tiden.')):
     n.state==='joining'?card('Ansluter…',para('Letar efter rummet.')):
     card('Två spelare anslutna',para('Orange prick visar din vän. Dela nya inlägg i Onda eller kör Strandduellen.')+
@@ -130,6 +142,11 @@ function kitAction(){
 }
 
 function phone(page){
+  if(downUntil&&page)return;
+  if(app==='prism'&&page!=='prism'&&puzzle){
+    if(puzzle.j)puzzle.j.declined=true;
+    puzzle=null;
+  }
   if(app==='feed'&&$('caption'))draft=$('caption').value;
   app=page;resetInput();$('overlay').hidden=!app;
   paused=app==='pause';
@@ -142,39 +159,43 @@ function phone(page){
   $('home').style.visibility=home||!started||paused?'hidden':'visible';
   $('phone').classList.toggle('wall',home);
   $('phTime').textContent=timeText();$('signal').textContent=network.state==='live'?'● 2 online':'AZUL  ▰';
-  $('ptitle').textContent=page==='vital'?'Hälsa & butik':home?'':paused?(network.state==='live'?'Spelmeny':'Paus'):apps[page][0];
+  $('ptitle').textContent=pageNames[page]?pageNames[page]:home?'':paused?(network.state==='live'?'Spelmeny':'Paus'):apps[page][0];
   let html='',area=$('inside');
   switch(page){
     case 'home':
       html='<section class="widget"><strong>'+timeText()+'</strong>'+para(district(avatar)+'  ·  '+cost(save.cash))+'</section><div class="apps">'+
         Object.entries(apps).map(([k,[name,col]])=>btn('<i style="background:'+col+'">'+icon(k)+'</i>'+name,k)).join('')+'</div>';break;
+    case 'trips':html=para('Res till fots direkt till en plats. Din bil står kvar.')+
+      '<div class="triplist">'+landingSpots.map(([name],i)=>btn(name,'trip:'+i)).join('')+'</div>';break;
+    case 'wallet':html=walletPage();break;
+    case 'clock':html=clockPage();break;
+    case 'talk':html=talkPage();break;
+    case 'venue':html=placePage();break;
+    case 'prism':html=prismPage();break;
     case 'vital':html=vitalPage();break;
     case 'guide':
-      html=card('Välkommen till Costa Azul',para('Följ de gröna portarna. Du tjänar S på uppdrag och gula solmärken. Köp bilar i garaget. Dina framsteg sparas på den här enheten.'))+
-        card('Vital · Medkits',para('Krockar i hög fart kostar HP. Stanna vid ett grönt plus och tryck på Butik eller B. Ett medkit kostar 25 S och ger upp till 50 HP. Tryck på väskan eller H för att läka. Vid noll HP kommer du tillbaka vid närmaste butik.'))+
-        card('Stjärnjakt',para('Gå ur bilen vid strandvägen eller en butik. Tryck på blixten eller F för ett arkadskott. Rosa stjärnor i närheten ger 10 S per träff.'))+
+      html=card('Välkommen till Costa Azul',para('Välj Uppdrag eller Kupper och tacka ja för att börja. Du kan också köra fritt. Resor tar dig till fordon och butiker. Dina framsteg sparas på den här enheten.'))+
+        card('Vital · Medkits',para('Krockar i hög fart kostar HP. Stanna vid ett grönt plus och tryck på Butik eller B. Ett medkit kostar 25 S och ger upp till 50 HP. Tryck på väskan eller H för att läka. Vid noll HP förlorar du upp till 50 S och kommer tillbaka vid närmaste Vital.'))+
+        card('Fordon',para('Välj Resor och gå fram till ett fordon. Använd dörrknappen eller E. Ett flygplan lyfter när du håller gasen intryckt. Bromsa över land för att gå ner. Båtar finns vid bryggan.'))+
+        card('Verkstad och radio',para('Tryck på fordonets skick för att reparera. Gå in på Oficina 77 för uppgraderingar. Välj en station i Radio när du kör.'))+
+        card('I stan',para('Gå in genom en öppen entré och tryck på platsens namn. Prata med personer via F eller pratknappen. Banken tar emot insättningar. Bossa har dansgolv och juice.'))+
+        card('Polis',para('Bilövertaganden, kuppuppdrag och skadegörelse kan leda till en jakt och böter.'))+
         card('Pekskärm',para('Styr med vänster tumme. Håll den gröna pedalen för gas. Bromsa och håll kvar för att backa. Handbromsen hjälper i snäva svängar. Stanna och tryck på dörren för att gå ur. Dra över spelvärlden för att se dig omkring.'))+
         card('Till fots',para('Använd styrspaken för att springa. Du kan simma vid stranden eller gå till en parkerad bil och trycka på dörren.'))+
-        card('Tangentbord',para('WASD eller piltangenter styr. Mellanslag är handbroms eller hopp. Skift gör att du springer. Dra för att rotera kameran. E byter färdsätt, M öppnar kartan, P öppnar mobilen och Esc pausar.'));break;
+        card('Tangentbord',para('WASD styr. Vänster- och högerpil vrider kameran. Mellanslag är handbroms eller hopp. Skift gör att du springer. Dra för att rotera kameran. E byter färdsätt, M öppnar kartan, P öppnar mobilen och Esc pausar.'));break;
     case 'map':
       html='<canvas id="bigMap" width="640" height="640"></canvas>'+
         btn(icon('kit')+' Närmaste butik · '+round(dist(avatar,nearestShop()))+' m','shopGPS','primary wide')+
         para('Grönt plus • Vital medkits\nTryck på kartan eller välj en plats för att sätta ett mål. Det avbryter ditt pågående uppdrag.')+
         para('Gul • Solmärken '+save.found.length+'/12\nLila • Egen bil     Orange • Vän')+
         (wp?btn('Ta bort mål','clear'): '')+locations.map(([s],i)=>btn(s,'nav:'+i)).join('');break;
-    case 'missions':
-      html='<h2>Turnén · '+save.done.length+' / '+routes.length+'</h2>'+para(save.done.length===8?'Hela turnén är klar! Försök slå dina bästa tider.':'Välj ett uppdrag. Du kan även köra fritt.')+
-        (job?btn('Avbryt uppdrag','stop','wide')+'<br><br>':'')+
-        routes.map((r,i)=>{
-          const done=save.done.includes(i),active=job?.i===i;
-          return card((done?'✓ ':'')+(i+1)+'. '+r.title,para(r.desc)+para(cost(done?round(r.pay*.5):r.pay)+(r.limit?'  ·  '+r.limit+' s':'')+
-            (save.best[i]?'  ·  Rekord '+save.best[i].toFixed(1)+' s':''))+
-            btn(active?'Fortsätt':done?'Spela igen':'Starta','job:'+i,active?'primary':''),active);
-        }).join('');break;
+    case 'missions':case 'heists':html=showJobs(page==='heists');break;
     case 'car':
-      html='<h2>'+cost(save.cash)+'</h2>'+para('Välj färg på din bil. Hämta den till närmaste väg.')+
+      html='<h2>'+cost(save.cash)+'</h2>'+
+        card('Skick · '+round(condition())+' %', (repairFee()?btn(condition()<20&&save.cash<repairFee()?'Nödhjälp':'Reparera · '+cost(repairFee()),'repair','primary'):'')+btn('Till verkstaden','trip:'+landingSpots.findIndex(([s])=>s==='Oficina 77')))+
+        para('Välj lack. Du hittar motorcyklar, båtar och flygplan i Resor.')+
         '<section>'+paints.map((n,i)=>'<button aria-label="Lack '+(i+1)+'" style="background:#'+n.toString(16).padStart(6,'0')+'" class="swatch '+(i===save.colors[save.model]?'selected':'')+'" data-do="paint:'+i+'"></button>').join('')+'</section>'+
-        catalog.map((c,i)=>card(c.name,para(round(c.speed*3.6)+' km/h  ·  '+['Sportkupé','Terrängbil','Tävlingsbil'][i])+
+        catalog.slice(0,6).map((c,i)=>card(c.name,para(round(c.speed*3.6)+' km/h  ·  '+['Sportkupé','Terrängbil','Tävlingsbil','Supersport','Hyperbil','Motorcykel'][i])+
           btn(save.owned.includes(i)?'Hämta bilen':'Köp för '+cost(c.cost),'get:'+i,'primary'),save.model===i)).join('');break;
     case 'feed':
       html=card('Onda',para(network.state==='live'?'Nya inlägg delas med din vän tills ni lämnar rummet. Äldre lokala inlägg delas aldrig.':'Bara du ser dina lokala inlägg. Anslut en vän för att dela nya inlägg.')+
@@ -189,18 +210,18 @@ function phone(page){
       html=card('Grafik'+(frameRate?' · '+frameRate+' bilder/s':''),para('Auto anpassar skärpa och skuggor. Sparläge minskar belastningen och begränsar spelet till 30 bilder/s.')+
         ['Auto','Sparläge','Hög'].map((s,i)=>btn(s,'gfx:'+i,save.graphics===i?'primary':'')).join(''))+
         card('Styrkänslighet',para('Gäller både kameran och bilen.')+[[.78,'Mjuk'],[1,'Direkt'],[1.23,'Snabb']].map(([v,s])=>btn(s,'steer:'+v,save.steer===v?'primary':'')).join(''))+
-        card('Spelvärld',btn(save.sound?'Ljud på':'Ljud av','sound')+btn('Byt kameravstånd','zoom')+btn('Byt tid på dygnet','hour')+btn('Tillbaka till vägen','reset'))+
-        card('Framsteg',para(save.done.length+' av 8 uppdrag · '+save.found.length+' av 12 solmärken · '+save.owned.length+' av 3 bilar'));break;
+        card('Spelvärld',btn(save.sound?'Ljud på':'Ljud av','sound')+btn('Byt kameravstånd','zoom')+btn('Dag och natt','clock')+btn('Tillbaka till vägen','reset'))+
+        card('Framsteg',para(tourDone()+' av 8 uppdrag · '+save.found.length+' av 12 solmärken · '+save.owned.length+' av 6 fordon'));break;
     case 'pause':
       html=card('Costa Azul',para(district(avatar)+'  ·  '+cost(save.cash))+(network.state==='live'?para('Spelet fortsätter medan du är online.'):'')+
         btn('Fortsätt','resume','primary wide')+btn('Inställningar','settings','wide')+btn('Så spelar du','guide','wide')+btn('Tillbaka till vägen','reset','wide')+btn('Till startmenyn','quit','wide'));break;
   }
-  area.innerHTML=html;area.scrollTop=0;
+  area.innerHTML=html;area.scrollTop=0;tickClock();
   if(page==='map'){
     drawMap($('bigMap'),true);
     $('bigMap').onclick=e=>{
       let r=e.currentTarget.getBoundingClientRect();
-      navigate(point(clamp(((e.clientX-r.left)/r.width-.5)*680,-305,310),clamp(((e.clientY-r.top)/r.height-.5)*680,-310,310)));
+      navigate(point(clamp(((e.clientX-r.left)/r.width-.5)*918-102,-528,344),clamp(((e.clientY-r.top)/r.height-.5)*918,-325,325)));
     };
   }
   if(page==='feed'){$('caption').value=draft;renderPosts()}
@@ -226,21 +247,25 @@ $('inside').onclick=async e=>{
   let [op,value]=el.dataset.do.split(':'),i=Number(value);
   if(apps[op])return phone(op);
   if(duel&&['get','reset','job','stop','clear','paint'].includes(op))return notify('Slutför loppet först');
+  if(menuAction(op,value,i))return;
   switch(op){
     case 'shopGPS':return navigate(nearestShop());
     case 'buyKit':if(app==='vital'){buyKit();phone('vital')}return;
     case 'heal':if(app==='vital'){heal();phone('vital')}return;
     case 'resume':return phone('');
     case 'quit':network.leave();started=false;phone('');$('splash').hidden=false;persist();return;
-    case 'job':if(job?.i!==i)setJob(i);return phone('');
+    case 'job':
+      if(job?.i!==i)setJob(i);else job.declined=false;
+      phone('');return notify('Uppdrag valt · '+routes[i].title);
     case 'stop':setJob(null);return phone('');
     case 'clear':wp=null;return phone('');
     case 'nav':return navigate(point(...locations[i].slice(1)));
     case 'paint':save.colors[save.model]=i;if(driving()&&!avatar.loan)avatar.color=i;if(personal)personal.color=i;break;
     case 'get':
+      if(avatar.y>1||entry)return notify('Landa först');
       if(!save.owned.includes(i)){
         if(save.cash<catalog[i].cost)return notify('Du behöver '+cost(catalog[i].cost-save.cash)+' till');
-        save.cash-=catalog[i].cost;save.owned.push(i);
+        transact(-catalog[i].cost,'Garage · '+catalog[i].name);save.owned.push(i);
       }
       save.model=i;summon();persist();phone('');return notify(catalog[i].name+' är här!');
     case 'reset':summon();return phone('');
@@ -250,6 +275,8 @@ $('inside').onclick=async e=>{
     case 'steer':save.steer=i;break;
     case 'gfx':save.graphics=i;resetQuality();break;
     case 'music':save.radio=i;if(i)save.sound=true;break;
+    case 'local':case 'ticketCopy':case 'ticketCreate':case 'ticketJoin':case 'ticketAnswer':
+      return localRoom(op,$('ticket')?.value);
     case 'host':return network.connect();
     case 'join':{let code=$('code').value.toUpperCase().trim();return code?network.connect(code):notify('Ange en rumskod')}
     case 'copy':try{await navigator.clipboard.writeText(network.code);notify('Kod kopierad')}catch{notify('Rumskod · '+network.code)}return;

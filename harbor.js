@@ -1,0 +1,171 @@
+// Public interiors, airport, transport and wildlife built in world coordinates.
+const venues=[
+  ['Banco Azul','bank',112,0x297979,'BANCO'],['Ouro','gem',86,0xb17937,'OURO'],
+  ['Sol Mat','food',60,0xe06844,'SOL MAT'],['Bossa','club',34,0xbc49ae,'BOSSA'],
+  ['Onda Juicebar','juice',8,0x36a689,'ONDA'],['Oficina 77','garage',-23,0xee753c,'OFICINA'],
+  ['Villa Mar','house',-292,0x529cb6,'VILLA'],['Casa Rosa','house',-322,0xdf8498,'ROSA'],
+  ['Banco Oeste','bank',-154,0x19618b,'BANCO'],['Luar','gem',-187,0x654b93,'LUAR'],
+  ['Fruta Juicebar','juice',-221,0x34a69e,'FRUTA'],['Mat & Mer','food',-253,0xefa354,'MERCADO']
+].map(([name,type,x,color,sign],i)=>({name,type,x,color,sign,i,z:275,entry:point(x,265)}));
+const runway=p=>p.x>=-470&&p.x<=-105&&abs(p.z+281)<10;
+const onPier=p=>p.x>=297&&p.x<=320&&abs(p.z-104)<2.8;
+const boat=(p=avatar)=>p.model===6,plane=(p=avatar)=>p.model===7;
+const groundCar=(p=avatar)=>p.model>=0&&p.model<6;
+const landingSpots=[
+  ['Strandvägen',242,42],['Motorcykel',251,32],['Sportbilar',-358,40],
+  ['Flygplats',-414,-276],['Båthamn',318,103],
+  ['Villakvarter',-292,265],['Bairro Alto',-435,-79],['Västhamnen',-480,160],
+  ...venues.map(v=>[v.name,v.x,265])
+];
+locations.push(...landingSpots.slice(3,5),...landingSpots.slice(6,7),...landingSpots.slice(8));
+const moorings=[],residents=[
+  ['Lia','Fotograf','Den rosa villan är finast i kvällsljus. Jag behöver en bild från fyren.',253,34,3],
+  ['Nico','Fartälskare','Vela S står ofta på motorarenan i väster. Vill du testa ett varv?',-356,46,6],
+  ['Lua','DJ','Jag spelar på Bossa. Kom in och dansa när solen har gått ner!',35,268,2],
+  ['João','Sjöman','Det blå vattnet börjar vid bryggan. Jag har ett bud till marinan.',315,105,4],
+  ['Isa','Pilot','Fortsätt rakt fram på banan när du gasar. Jag spanar alltid efter fyren.',-421,-275,5],
+  ['Teo','Mekaniker','Jag fixar motorer och grepp här på Oficina. Kom in och välj vilken bil du vill trimma.',-20,269,1]
+].map(([name,job,line,x,z,style])=>({name,job,line,x,z,style}));
+function insidePlace(p=avatar){
+  return venues.find(v=>abs(p.x-v.x)<8.7&&abs(p.z-v.z)<7.2);
+}
+function wall(b,x,y,z,w,h,d,color,k=0){
+  b.box(x,y,z,w,h,d,color,k);
+  barriers.push({x,z,w:w*.5,d:d*.5,top:y+h/2});
+}
+function buildWaterfront(bake){
+  for(const v of venues){
+    const m=new Mesh(),{x,z,color,type}=v;
+    const night=type==='club',home=type==='house',light=night?0x1d1b32:0xf2e5cf;
+    const box=(dx,y,dz,w,h,d,c,k)=>m.box(x+dx,y,z+dz,w,h,d,c,k);
+    const solid=(dx,y,dz,w,h,d,c,k)=>wall(m,x+dx,y,z+dz,w,h,d,c,k);
+    box(0,.01,0,18,.16,14,night?0x232035:0xafa59b);
+    solid(0,2.4,6.9,18,4.9,.26,light);
+    for(const s of [-1,1]){
+      solid(8.9*s,2.4,0,.29,4.9,14,light);
+      solid(s*5.45,2.36,-6.9,7.1,4.68,.24,color);
+      box(s*5.37,2.25,-7.07,5.7,2.6,.12,0x245474,2);
+      box(s*1.94,2,-7.1,.14,4,.21,0xffeca9,5);
+      box(s*5.3,.24,-7.28,6.8,.51,.55,light);
+      box(s*5.3,1.92,-7.19,.13,3.8,.07,light);
+      box(s*7.7,4.41,0,.17,.1,12,color,5);
+      solid(6.7*s,1.11,.3,1.4,2.18,7,night?0x48235d:0x324657);
+      for(let j=0;j<5;j++)for(let row=0;row<3;row++){
+        box(6.7*s,.65+row*.63,j*1.24-2,.98,.41,.76,paints[(row+j+v.i)%8],night?5:0);
+        box(6.7*s,.4+row*.63,j*1.24-2,1.64,.08,1.24,light);
+      }
+    }
+    box(0,4.9,0,18.75,.41,14.7,night?0x151723:light);
+    box(0,4.1,-7.21,18.9,1.42,.51,color);
+    sign(m,x,4.1,z-7.5,6.9,.63,PI,13+v.i);
+    box(0,4.6,-7.6,18.8,.085,.12,0xffecb2,5);
+    solid(0,.62,3.56,8,1.18,1.38,color);
+    box(0,1.27,3.56,8.2,.11,1.5,light);
+    box(0,2.89,6.68,6.4,1.6,.08,color,5);
+    sign(m,x,2.89,z+6.6,6,.71,PI,13+v.i);
+    if(type==='gem')for(let j=-3;j<=3;j++){
+      const X=x+j;
+      m.rod([X,1.32,z+3.46],[X,1.57,z+3.46],.035,.24,paints[(j+5)%8],6,5);
+      m.rod([X,1.57,z+3.46],[X,1.71,z+3.46],.24,.146,0x94edff,6,5);
+    }
+    if(night){
+      m.oval(x,3.87,z,.71,.71,.71,0xff72cf,4,12);
+      for(let i=-4;i<=4;i++)for(let j=-4;j<=1;j++)
+        m.plane(x+i*1.12,.105,z+j*1.12,1,1,paints[(i*3+j+24)%8],5);
+    }
+    if(home){
+      box(0,5.62,0,16,1.1,11,0xdf8c64);box(0,6.56,0,12,1,7,0xb86447);
+      box(0,7.25,0,8,.6,3,0x994833);
+      m.plane(x,.06,z+12,14,6,0x2ad5d5,6);
+      for(const s of [-1,1])palm(m,x+s*10,z-9,8);
+    }
+    bake(m,x,z);
+  }
+  // An airstrip with centreline, runway lights and a control tower.
+  for(let i=0;i<5;i++){
+    const x=-433+i*74,m=new Mesh();
+    m.plane(x,.021,-281,74,20,0x394252);
+    for(let n=-3;n<=3;n++){
+      m.plane(x+n*10,.034,-281,5.6,.3,0xfff0cc,5);
+      for(let s of [-1,1])m.box(x+n*10,.085,-281+s*9.4,.33,.15,.25,0x90fdff,5);
+    }
+    if(i===1){
+      wall(m,x,8,-298,6,16,6,0xe1e6e2);
+      m.box(x,17,-298,11,4,9,0x194659,2);
+      m.box(x,19.26,-298,12,.55,10,0xeff4f4);
+      m.box(x,20,-298,.47,1.1,.47,0xff412e,5);
+    }
+    bake(m,x,-281);
+  }
+  const pier=new Mesh();
+  for(let n=0;n<35;n++)pier.box(297+n*.67,.035,104,.644,.22,5.55,0xad7241);
+  for(let n=0;n<6;n++)for(const dz of [-2.46,2.46])
+    pier.rod([298+n*4,-1,104+dz],[298+n*4,.58,104+dz],.16,.16,0x594a38);
+  bake(pier,309,104);
+}
+function transport(model,color,ride=false){
+  const b=new Mesh(),c=paints[color],steel=0x9ca5b3;
+  if(model===5){
+    for(let z of [-.79,.79]){
+      b.rod([-.122,.35,z],[.122,.35,z],.333,.333,black,16);
+      b.rod([-.13,.35,z],[.13,.35,z],.215,.215,steel,14,4);
+      b.rod([-.137,.35,z],[.137,.35,z],.157,.157,black,14);
+      for(let s of [-1,1])b.rod([s*.14,.35,z],[s*.14,.81,z*.49],.041,.041,steel,7,4);
+    }
+    b.oval(0,.68,-.18,.24,.31,.52,c,4);
+    b.box(0,.78,.35,.37,.11,.73,black);
+    b.oval(0,.68,.62,.22,.11,.37,c,4);
+    b.box(0,.74,.92,.3,.071,.061,0xff1739,5);
+    b.rod([-.39,1,-.49],[.39,1,-.49],.033,.033,black);
+    b.oval(0,.94,-.66,.163,.16,.17,0xf5ffd9,5);
+    if(ride){
+      b.oval(0,1.19,-.056,.236,.452,.18,0x217785,13);
+      b.oval(0,1.69,-.21,.175,.186,.188,0x15213c,4);
+      b.oval(0,1.73,-.315,.17,.09,.134,0x435979,3);
+      for(const s of [-1,1]){
+        b.rod([s*.157,1.43,-.1],[s*.336,1.03,-.48],.086,.053,0x217785,7,13);
+        b.rod([s*.153,.88,.18],[s*.31,.64,-.25],.12,.088,0x252a3b,7,13);
+        b.rod([s*.31,.64,-.25],[s*.245,.36,.15],.09,.075,0x252a3b,7,13);
+        b.box(s*.26,.31,.085,.16,.13,.29,0xf4ebda);
+      }
+    }
+  }else if(model===6){
+    const hull=(w,y)=>[[-w,y,2.8],[w,y,2.8],[w,y,-.6],[w*.67,y,-2.14],[0,y,-3.3],[-w*.67,y,-2.14],[-w,y,-.6]];
+    b.join(hull(.78,-.34),hull(1.2,.56),c,4);
+    b.join(hull(1.2,.56),hull(1.22,.85),0xfcf1db);
+    const deck=hull(1.22,.85);
+    for(let i=1;i<deck.length-1;i++)b.tri(deck[0],deck[i],deck[i+1],0xf1dfcd);
+    b.box(0,1.104,-.7,1.9,.59,.19,0x20556e,3);
+    for(let s of [-1,1])b.box(s*.55,1.16,.32,.56,.67,.29,0xc89068);
+    b.box(0,.597,2.96,.79,1.07,.51,black);
+    if(ride)b.oval(-.55,1.55,.14,.12,.15,.12,0x412c25);
+  }else{
+    b.rod([0,1.13,-3.46],[0,1.13,3.69],.61,.224,0xfaf1d5,14);
+    b.oval(0,1.12,-3.39,.616,.61,.867,c,4);
+    b.oval(0,1.53,-1.7,.58,.55,1.18,0x132738,3,14);
+    b.box(0,.97,-.43,10.48,.153,1.354,c,4);
+    b.box(0,1.165,3.31,4.04,.148,1,0xfef1d8);
+    b.tri([0,1.24,2],[0,2.91,3.68],[0,1.24,3.76],c);
+    for(let s of [-1,1]){
+      b.box(s*5.19,1.068,-.44,.15,.31,1.35,s<0?0xfc3752:0x43ff83,5);
+      b.rod([s*2,.98,-1.77],[s*2,.98,.29],.394,.288,0xf5f2e7,12);
+      b.rod([s*2,.98,-1.79],[s*2,.98,-1.76],.29,.29,black,12);
+      b.rod([s*.84,.24,-.26],[s*.44,.968,-.26],.052,.052,steel);
+      b.rod([s*.77,.237,-.26],[s*.97,.237,-.26],.23,.23,black,10);
+    }
+    b.rod([-.091,.204,2.9],[.091,.204,2.9],.21,.21,black,10);
+    b.rod([0,.204,2.9],[0,1,2.9],.054,.054,steel);
+  }
+  return b;
+}
+function groundLevel(o){
+  if(boat(o))return -.48;
+  if(onPier(o))return .146;
+  if(runway(o))return .025;
+  if(onRoad(o))return 0;
+  if(o.x< -489||o.x>261||abs(o.z)>249){
+    if(insidePlace(o))return .1;
+    return -.085-.47*clamp(max(o.x-296,-o.x-516,abs(o.z)-296)/11,0,1);
+  }
+  return .1;
+}

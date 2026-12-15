@@ -194,13 +194,18 @@ void main(){
     vec2 p=pos.xz;
     float wave=noise(p*vec2(.72,2.38)+time*.6)+.48*noise(p*vec2(1.6,4.7)-time*.61);
     n=normalize(vec3(.10*sin(wave*9.),1.,.15*cos(wave*7.)));
-    float edge=max(abs(pos.z)-307.,max(pos.x-307.,-pos.x-285.));
+    float edge=max(abs(pos.z)-307.,max(pos.x-307.,-pos.x-527.));
     c=mix(vec3(.073,.693,.64),vec3(.014,.229,.39),smoothstep(0.,64.,edge+wave*6.));
     c=mix(c,sky(reflect(-V,n)),.53*pow(max(0.,1.-V.y),3.));
     c+=vec3(.85,.76,.58)*smoothstep(.91,1.05,wave)*(.1+.8*pow(max(0.,dot(-V.xz,normalize(sun.xz))),18.));
     c+=.36*(1.-smoothstep(.1,2.3,abs(edge-1.6*wave)));
     glow=.37;spec=1.5;exponent=125.;
-  }else if(type==7)c*=.87+.09*hash(floor(pos.xz*18.))+.13*noise(pos.xz*.55);
+  }else if(type==7){
+    float wet=smoothstep(.12,.55,-pos.y);
+    c*=.87+.09*hash(floor(pos.xz*18.))+.13*noise(pos.xz*.55);
+    c*=mix(vec3(1.),vec3(.69,.75,.81),wet);
+    spec=.43*wet;
+  }
   else if(type==8){c=texture(signs,st).rgb;glow=.67;}
   else if(type==9){glow=1.-day;}
   else if(type==10){c*=.89+.081*step(.023,min(fract(pos.x*.6),fract(pos.z*.6)))+.04*hash(floor(pos.xz*29.));}

@@ -145,7 +145,7 @@ input,textarea{width:100%;padding:12px;background:#08121f;resize:none;user-selec
 
 /* Vital status and contextual controls stay clear of both thumbs. */
 #vitals{position:absolute;top:calc(var(--top) + 60px);right:var(--edge);display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
-#health,#kit,#shop,#pulse{background:var(--glass);display:flex;align-items:center;gap:7px;border-radius:20px;box-shadow:inset 0 0 0 1px #ffffff20,0 3px 10px #02102324;font-size:14px}
+#health,#kit,#shop{background:var(--glass);display:flex;align-items:center;gap:7px;border-radius:20px;box-shadow:inset 0 0 0 1px #ffffff20,0 3px 10px #02102324;font-size:14px}
 #health{padding:10px 12px;--life:#ff7287}
 #health.low{--life:#ff563b;background:#480f21ef}
 #health svg,#kit svg,#shop svg{display:block;width:19px;height:19px}
@@ -155,10 +155,6 @@ input,textarea{width:100%;padding:12px;background:#08121f;resize:none;user-selec
 #kit{padding:8px 13px;color:var(--a);min-height:44px}
 #kit svg{width:23px;height:23px}
 #shop{position:absolute;bottom:calc(21% + 24px);left:50%;transform:translateX(-50%);background:var(--a);color:var(--ink);padding:11px 22px;z-index:2}
-#pulse{position:absolute;bottom:calc(var(--bottom) + 45px);right:calc(var(--edge) + 3vw);width:60px;height:60px;border-radius:50%;color:#fff3bd;background:#bb3057e8;border:2px solid #fff9;touch-action:none}
-#pulse svg{fill:#fff3bd;width:27px;height:27px}
-#pulse:active{transform:scale(.94);background:#ff743c}
-.touch #pulse{width:clamp(54px,11vmin,95px);height:clamp(54px,11vmin,95px);bottom:calc(var(--bottom) + 5vh);right:calc(var(--edge) + 2.4vw)}
 .vitalHead,.vitalStats{display:flex;align-items:center;gap:15px;margin:6px 0 17px;font-size:14px}
 .vitalHead i{background:#087667;border:1px solid #75ffd64a;padding:13px;border-radius:16px;display:grid;place-items:center}
 .vitalHead svg{width:30px;height:30px}
@@ -176,4 +172,45 @@ input,textarea{width:100%;padding:12px;background:#08121f;resize:none;user-selec
   #vitals{top:calc(var(--top) + 55px)}
   #health,#kit{padding:6px 10px}
   #dash{bottom:var(--bottom)}
+}
+#hurt,#down{position:fixed;inset:0;pointer-events:none}
+#hurt{background:radial-gradient(ellipse at 2% 72%,#fe475853 0 1.3%,transparent 1.5%),radial-gradient(ellipse at 96% 25%,#e6596699 0 .76%,transparent .84%),radial-gradient(ellipse at 93% 20%,#b5284555 0 .26%,transparent .34%),radial-gradient(ellipse,#dc355000 45%,#dc355074 80%,#be2446);opacity:0}
+#down{z-index:11;background:linear-gradient(#12131acc,#060b188a);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+#down strong{font:italic 1000 clamp(56px,13vw,164px)/1 Arial,sans-serif;letter-spacing:-.06em;color:#ff8662;text-shadow:0 6px #742132;transform:rotate(-5deg)}
+#down span{margin-top:28px;letter-spacing:1.6px;font-weight:800;font-size:14px}
+#condition,#wanted,#interact{position:absolute;background:var(--glass);box-shadow:inset 0 0 0 1px #ffffff22;min-height:36px;border-radius:20px;font-size:13px;font-weight:bold;letter-spacing:.3px;padding:10px 14px}
+#condition{top:calc(var(--top) + 112px);right:var(--edge);color:var(--a)}
+#condition.low{color:#ffa383}
+#wanted{top:var(--top);left:50%;transform:translateX(-50%);background:linear-gradient(112deg,#183c80,#a33751);min-height:0}
+#interact{bottom:calc(var(--bottom) + 122px);left:50%;transform:translateX(-50%);background:#ffcf80;color:#382214;min-height:46px;font-size:15px;max-width:49vw}
+#toast{bottom:36%}
+.apps{grid-template-columns:repeat(4,1fr);gap:22px 4px}
+#inside .apps button{font-size:12px}
+.apps i{width:53px;height:53px}
+#inside .bankcard,.clockface{background:linear-gradient(130deg,#19636e,#19394a);border-radius:20px;padding:24px;margin:3px 0 16px}
+.bankcard small,.clockface small{letter-spacing:2px}
+#inside .bankcard h2{font-size:34px;color:#99ffd5}
+.receipt{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:8px;line-height:1.45;border-bottom:1px solid #ffffff14;padding:10px 0}
+.receipt b{white-space:nowrap}.plus{color:#8dfbd5}.minus{color:#ffb5a0}
+.clockface{background:radial-gradient(ellipse at 88% 110%,#fec47c 20%,transparent 50%),linear-gradient(135deg,#127d98,#577ab3);display:grid;gap:8px}
+.clockface.moon{background:radial-gradient(ellipse at 95% -35%,#b4d6ef,transparent 54%),linear-gradient(145deg,#2c2d70,#170f32)}
+.clockface strong{font-size:52px;font-weight:600;letter-spacing:-2px}
+.triplist{display:grid;grid-template-columns:1fr 1fr}
+#inside .triplist button{font-size:13px;min-height:50px}
+.tiles,.symbols{display:flex;gap:5px;margin:17px 0;justify-content:center}
+.symbols b{font-size:23px;border-radius:8px;padding:6px;color:#8290a1}
+.symbols .next{color:#ffd079;background:#68452f}
+.symbols .ok{color:var(--a)}
+#inside .tiles button{font-size:23px;padding:11px 0;margin:0;flex:1}
+@media(max-width:850px){#wanted{top:calc(var(--top) + 135px);font-size:11px}}
+@media(max-width:620px){
+  #condition{top:calc(var(--top) + 145px);min-height:33px;padding:7px 10px;font-size:11px}
+  #wanted{top:calc(var(--top) + 90px);left:var(--edge);transform:none}
+  #interact{bottom:calc(var(--bottom) + 174px);font-size:13px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #condition{top:calc(var(--top) + 103px);font-size:11px;padding:6px 9px;min-height:27px}
+  #interact{bottom:calc(var(--bottom) + 58px);min-height:39px;font-size:12px}
+  #wanted{top:calc(var(--top) + 89px)}
+  .apps{gap:10px 6px}
 }

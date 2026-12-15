@@ -1,12 +1,12 @@
 const canvas=$('sea'),gpu=renderer(canvas,atlasCanvas()),gl=gpu.gl;
-const world=city(gl);setupPopulation();
+const world=city(gl);setupPopulation();replenishRides();
 const carShapes=new Map(),cars=new Map(),people=new Map(),extras=new Mesh(),rigs=new Map();
 function vehicle(m,c,detailed=true){
   const key=m*10+c+(detailed?0:100);
   if(!cars.has(key)){
     // Repaint a typed copy. New traffic colours never trigger another
     // complete wheel, trim and body construction in the middle of a frame.
-    const variant=m+(detailed?0:3);
+    const variant=m+(detailed?0:catalog.length);
     if(!carShapes.has(variant)){
       const b=automobile(m,0,detailed),data=new Float32Array(b.data);
       const offsets=[],red=paint(paints[0]).map(Math.fround);
@@ -20,6 +20,7 @@ function vehicle(m,c,detailed=true){
       const tint=paint(paints[c]);
       for(const j of offsets)mesh.data.set(tint,j);
     }
+    if(detailed)mesh.source=mesh.data;
     cars.set(key,mesh.upload(gl));
   }
   return cars.get(key);
@@ -38,10 +39,12 @@ function pedestrian(style,step){
 const leadMesh=new Mesh(),partnerMesh=new Mesh();
 function animated(o,style){
   const mesh=o===avatar?leadMesh:partnerMesh,rig=getRig(style,true);
-  const speed=abs(o.v),cycle=o===avatar?o.step:playTime*min(11.9,speed*2.48);
-  if(!speed&&!o.y&&mesh.still===style)return mesh;
-  mesh.still=!speed&&!o.y?style:-1;
+  const swim=atSea(o),dance=o===avatar&&danceUntil>playTime;
+  const speed=dance?6:abs(o.v),cycle=dance?playTime*9:o===avatar?o.step:playTime*min(11.9,speed*2.48);
+  if(!speed&&!o.y&&!swim&&mesh.still===style)return mesh;
+  mesh.still=!speed&&!o.y&&!swim?style:-1;
   pose(rig,cycle,min(1,speed*.6),clamp((speed-4.25)/3,0,1),min(1,o.y*2),mesh);
+  if(swim)swimPose(mesh,speed>0?cycle*.57:playTime*.4);
   return mesh.upload(gl,true);
 }
 function circle(b,p,y,r,w,color){
@@ -50,81 +53,93 @@ function circle(b,p,y,r,w,color){
     b.quad(v(i,r),v(i+1,r),v(i+1,r-w),v(i,r-w),color,5);
   }
 }
-function starMesh(){
-  const m=new Mesh();
-  for(let i=0;i<10;i++){
-    const vertex=j=>{
-      const a=j*PI/5,r=j%2?.28:.59;
-      return [sin(a)*r,cos(a)*r,0];
-    };
-    m.tri([0,0,.2],vertex(i),vertex(i+1),i%2?0xff416e:0xff8e89,5);
-    m.tri([0,0,-.2],vertex(i+1),vertex(i),0xff416e,5);
+const rideModels=new Map(),damagedBody=new Mesh(),nearPeople=new Map();
+let lastDamage='';
+function bodyFor(o,riding,full=true){
+  if(o.model>=5){
+    let key=o.model*100+o.color*2+Number(riding);
+    if(!rideModels.has(key))rideModels.set(key,transport(o.model,o.color,riding).upload(gl));
+    return rideModels.get(key);
   }
-  m.oval(0,0,.21,.115,.115,.07,0xfff6bf,5,6);
-  return m.upload(gl);
-}
-const starModel=starMesh();
-function drawPulse(list,c){
-  if(driving()||atSea(avatar))return;
-  for(const s of stars){
-    if(s.until>playTime||dist(s,avatar)>42||!inView(c,s.x,s.z,1,3))continue;
-    const a=atan2(s.x-c.eye[0],c.eye[2]-s.z);
-    list.push([starModel,s.x,2.1+.08*sin(playTime*3+s.z),s.z,a]);
-  }
-  if(!flash)return;
-  const age=playTime-flash.at;
-  if(age>.38){flash=null;return}
-  const {from,to,bonus}=flash;
-  if(age<.165){
-    const w=1-age/.165;
-    extras.rod(from,to,.041*w,.089*w,0xffefb5,5,5);
-    extras.oval(...from,.15*w,.15*w,.15*w,0xffae41,5,6);
-  }
-  if(bonus){
-    for(let i=0;i<11;i++){
-      const a=i*tau/11,d=age*4.2,size=.14*(1-age/.38);
-      extras.box(to[0]+sin(a)*d,to[1]+cos(a)*d+age,to[2]+sin(a*3)*d,size,size*2,size,i%2?0xff5377:0xffdc65,5);
+  const mesh=vehicle(o.model,o.color,full);
+  if(o!==avatar||!full)return mesh;
+  const tuning=o.loan?{}:save.tuning[o.model]||{},dents=o.dents||[];
+  if(!dents.length&&!tuning.stripe)return mesh;
+  const key=[o.model,o.color,tuning.stripe,tuning.reverse,...dents].join(',');
+  if(lastDamage===key)return damagedBody;
+  lastDamage=key;
+  const data=damagedBody.data=mesh.source.slice();
+  for(let i=0;i<data.length;i+=12){
+    const x=data[i],y=data[i+1],z=data[i+2];
+    if(tuning.stripe&&data[i+9]===4&&abs(x)<.31&&y>.56){
+      data.set(tuning.reverse?[1,.92,.72]:[.07,.08,.11],i+6);
+    }
+    for(const angle of dents){
+      const X=sin(angle)*1.46,Z=-cos(angle)*2.29;
+      const d=(x-X)**2+(z-Z)**2+(y-.61)**2;
+      if(d>1.17)continue;
+      const f=1-d/1.17;
+      data[i]-=sin(angle)*f*.28;data[i+2]+=cos(angle)*f*.36;
+      data[i+1]+=.092*sin(x*17+z*13)*f;
+      if(data[i+9]===4&&f>.22){
+        let k=sin((x+z)*14+y*37)>.48?.64:.23;
+        data.set([k,k*.92,k*.89],i+6);
+      }
     }
   }
+  return damagedBody.upload(gl,true);
 }
-// Short synthesized pop and bright falling pitch for the arcade pulse.
-let noiseClip;
-function pulseSound(){
-  if(!audio||!save.sound)return;
-  if(!noiseClip){
-    noiseClip=audio.createBuffer(1,round(audio.sampleRate*.15),audio.sampleRate);
-    const data=noiseClip.getChannelData(0);
-    for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*exp(-i*6/data.length);
+function swimPose(mesh,cycle){
+  const a=mesh.data;
+  for(let i=0;i<a.length;i+=12){
+    const x=a[i],y=a[i+1],z=a[i+2],arm=abs(x)>.195&&y>.65;
+    let angle=-1.24;
+    if(arm)angle+=cycle+Math.sign(x)*PI/2;
+    const c=cos(angle),s=sin(angle);
+    a[i+1]=c*(y-1.355)-s*z+max(0,y-1.52)*.69;
+    a[i+2]=s*(y-1.355)+c*z;
+    let ny=a[i+4],nz=a[i+5];
+    a[i+4]=ny*c-nz*s;a[i+5]=ny*s+nz*c;
   }
-  const src=audio.createBufferSource(),gain=audio.createGain();
-  src.buffer=noiseClip;gain.gain.value=.18;src.connect(gain);gain.connect(audio.destination);src.start();
-  const o=audio.createOscillator(),env=audio.createGain(),t=audio.currentTime;
-  o.type='triangle';o.frequency.setValueAtTime(810,t);o.frequency.exponentialRampToValueAtTime(76,t+.097);
-  env.gain.setValueAtTime(.15,t);env.gain.exponentialRampToValueAtTime(.001,t+.16);
-  o.connect(env);env.connect(audio.destination);o.start();o.stop(t+.17);
 }
-
+function drawCitizen(o,list,style,step){
+  if(!nearPeople.has(style))nearPeople.set(style,pose(getRig(style,true),0,0).upload(gl));
+  list.push([nearPeople.get(style),o.x,.1,o.z,atan2(avatar.x-o.x,o.z-avatar.z)]);
+}
 function drawActors(c=getView()){
   const list=[],p=avatar;
   const renderPlayer=(o,style=0)=>{
-    let swim=atSea(o),height=swim?-1.84:(onRoad(o)?0:.1);
-    let mesh=o.model<0?animated(o,style):vehicle(o.model,o.color);
-    list.push([mesh,o.x,height+o.y,o.z,o.a,o.roll||0,o.steering||0,o.braking||0]);
-    if(o.model<0&&!swim)extras.plane(o.x,height+.014,o.z,.59,.46,0x141820,12);
+    let swim=o.model<0&&atSea(o),height=swim?-.51:groundLevel(o);
+    const dance=o===avatar&&danceUntil>playTime&&!driving();
+    let mesh=o.model<0?animated(o,style):bodyFor(o,true);
+    if(o.model===6)height+=.049*sin(playTime*2.7);
+    if(dance)height+=.08*abs(sin(playTime*6));
+    list.push([mesh,o.x,height+o.y,o.z,o.a+(dance?.42*sin(playTime*5):0),o.roll||0,o.steering||0,o.braking||0]);
+    if(o.model<0&&!swim)extras.plane(o.x,groundLevel(o)+.014,o.z,.59,.46,0x141820,12);
   };
-  if(!started){list.push([vehicle(save.model,save.colors[save.model]),242,0,42,0]);return list}
+  if(!started){list.push([bodyFor({model:save.model,color:save.colors[save.model]},true),242,0,42,0]);return list}
   const reach=gl?(high?146:104):(high?96:74);
   for(const group of [traffic,parked])for(const o of group){
     const d=(o.x-p.x)**2+(o.z-p.z)**2;
-    if(d>reach*reach||!inView(c,o.x,o.z))continue;
+    if(o.hiddenByHost||o.gone>playTime||d>reach*reach||!inView(c,o.x,o.z,plane(o)?7:4))continue;
     const full=d<(gl?(high?324:144):64);
-    list.push([vehicle(o.model,o.color,full),o.x,0,o.z,o.a,playTime*(o.v||0)]);
+    list.push([bodyFor(o,false,full),o.x,groundLevel(o),o.z,o.a,playTime*(o.v||0)]);
   }
-  for(const o of crowd)if(dist(p,o)<(gl?(high?66:49):38)&&inView(c,o.x,o.z,1,2))
-    list.push([pedestrian(1+o.style,floor((playTime*o.v*5.95+o.x+400)%10)),o.x,.1,o.z,o.a]);
-  renderPlayer(p);if(friend&&dist(p,friend)<reach&&inView(c,friend.x,friend.z))renderPlayer(friend,3);
+  for(const o of crowd)if(!o.dead&&dist(p,o)<(gl?(high?66:49):38)&&inView(c,o.x,o.z,1,2)){
+    if(dist(p,o)<5&&gl)drawCitizen(o,list,1+o.style,0);
+    else list.push([pedestrian(1+o.style,floor((playTime*o.v*5.95+o.x+400)%10)),o.x,.1,o.z,o.a]);
+  }
+  for(const o of residents)if(dist(p,o)<42&&inView(c,o.x,o.z,1,2))drawCitizen(o,list,o.style,0);
+  if(!downUntil||!burst)renderPlayer(p);
+  if(friend&&dist(p,friend)<reach&&inView(c,friend.x,friend.z,6,friend.y+3))renderPlayer(friend,3);
+  drawCityLife(list,c);drawWildlife(list);effects();
+  if(entry&&entry.o.model<5){
+    const {o,sign}=entry,a=o.a,pt=rotate(sign*1.04,-.76,a),q=rotate(sign*(1.04+sin(PI*entry.t)*1.06),.42,a);
+    const door=(v,y)=>[o.x+v[0],y,o.z+v[1]];
+    extras.quad(door(pt,.19),door(q,.19),door(q,.88),door(pt,.88),paints[o.color],4);
+    extras.quad(door(pt,.88),door(q,.88),door(q,1.31),door(pt,1.23),0x11334a,3);
+  }
   if(!photoMode){
-    drawPulse(list,c);
     const t=target(),C=0x65ffcd;
     if(t&&dist(t,p)<230){
       let r=driving()?6:3;
@@ -152,16 +167,16 @@ function getView(){
     if(aspect<1)return camera([237.7,1.64,49],[241.4,3.5,42],aspect,1.11);
     return camera([237.7,1.8,47.9],[240.7,2.1,42],aspect,aspect>1.75?.83:.89);
   }
-  let car=driving(),h=atSea(p)?-.16:car?1.06:1.28+p.y*.41;
-  let dir=[sin(camYaw),0,-cos(camYaw)],distance=(car?7.4+abs(p.v)*.036:4.18)*zoom*(aspect<.94?1.24:1);
-  let dy=(car?2.03:.84)+camPitch*distance;
+  let car=driving(),h=plane()?p.y+1.6:boat()?.84:atSea(p)?-.18:car?1.06:1.28+p.y*.41;
+  let dir=[sin(camYaw),0,-cos(camYaw)],distance=(plane()?15:car?7.4+abs(p.v)*.036:4.18)*zoom*(aspect<.94?1.24:1);
+  let dy=(plane()?5+p.y*.036:car?2.03:.84)+camPitch*distance;
   let from=[p.x,h,p.z],aim=add(from,dir.map(v=>v*(car?3.5:1.7)));
   aim[1]-=camPitch*2;
   let eye=add(from,[-dir[0]*distance,dy,-dir[2]*distance]);
   eye[1]=max(.39,eye[1]);
   for(let d=.28;d<distance;d+=.33){
     let x=p.x-dir[0]*d,z=p.z-dir[2]*d;
-    if(blocked(x,z,.24)){
+    if(p.y<3&&blocked(x,z,.24)){
       eye=[p.x-dir[0]*(d-.25),h+max(.18,dy*d/distance),p.z-dir[2]*(d-.25)];break;
     }
   }
@@ -209,7 +224,7 @@ function draw(time){
 }
 let lastHud=0,wasDriving,lastCamera;
 function hud(c,now){
-  if(app||!started||photoMode)return;
+  if(app||!started||photoMode||downUntil)return;
   const p=avatar,t=target(),v=abs(p.v),car=driving();
   function tag(id,v,y,label){
     let el=$(id);el.hidden=!v;if(!v)return;
@@ -222,7 +237,13 @@ function hud(c,now){
   tag('marker',t,3.95,'');tag('ally',friend,2.68,'Vän  ');
   if(now-lastHud<82&&wasDriving===car)return;lastHud=now;
   $('shop').hidden=!canShop();
-  $('pulse').hidden=car||atSea(p)||!!duel;
+  const hint=actionLabel();
+  $('interact').hidden=!hint||canShop();$('interact').textContent=hint;
+  $('wanted').hidden=!wanted;
+  if(wanted)$('wanted').textContent='POLIS  '+['','I','II','III'][wanted]+'  ·  '+Math.ceil(remaining)+' s';
+  $('condition').textContent=car?(plane()?'Höjd '+round(p.y)+' m · ':'')+catalog[p.model].name+' · '+round(condition())+' %':'Ork · '+round(stamina)+' %';
+  $('condition').classList.toggle('low',car&&condition()<35);
+  $('hurt').style.opacity=String(clamp((1-save.hp/100)*.53+max(0,1-(playTime-redAt))*.44,0,1));
   if($('hp').textContent!==String(save.hp)){
     $('hp').textContent=String(save.hp);
     $('hpBar').style.width=save.hp+'%';
@@ -240,7 +261,7 @@ function hud(c,now){
   if(car)$('rpm').firstElementChild.style.width=clamp(v/catalog[p.model].speed*100,0,100)+'%';
   if(wasDriving!==car){
     wasDriving=car;
-    $('keys').textContent=car?'WASD  Kör     ·     E  Gå ur     ·     Mellanslag  Handbroms     ·     P  Mobil     ·     M  Karta':'WASD  Gå   ·   E  Kliv in   ·   Skift  Spring   ·   F  Arkadskott   ·   H  Medkit   ·   P  Mobil';
+    $('keys').textContent=car?'WASD  Kör  ·  E  Gå ur  ·  Mellanslag  Bromsa  ·  ← →  Kamera  ·  R  Radio  ·  P  Mobil':'WASD  Gå   ·   E  Kliv in   ·   Skift  Spring   ·   F  Interagera   ·   H  Medkit   ·   P  Mobil';
     $('enter').innerHTML=icon(car?'door':'car');$('enter').ariaLabel=car?'Gå ur':'Kliv in';
     $('hand').innerHTML=icon(car?'drift':'jump');$('hand').ariaLabel=car?'Handbroms':'Hoppa';
     $('gas').hidden=$('brake').hidden=!car;
@@ -275,11 +296,15 @@ function sound(){
   const pitch=54+abs(avatar.v)*2.1+(abs(avatar.v)%12)*4;
   if(volume!==engineGain)engineVolume.gain.setTargetAtTime(engineGain=volume,now,.06);
   if(volume&&pitch!==enginePitch)osc.frequency.setTargetAtTime(enginePitch=pitch,now,.08);
-  if(active&&save.radio&&now>nextBeat){
-    let fast=save.radio===2,n=(fast?[0,7,10,14,3,7,10,3]:[0,4,7,11,7,4,2,7])[beat%8];
+  const club=insidePlace()?.type==='club';
+  if(active&&(driving()&&save.radio||club)&&now>nextBeat){
+    let fast=save.radio===2||club,n=(fast?[0,7,10,14,3,7,10,3]:[0,4,7,11,7,4,2,7])[beat%8];
     let bass=(fast?[110,130.81,98,87.31]:[130.81,110,87.31,98])[floor(beat/8)%4];
     if(beat%2===0){tone(bass,.32,.052,'triangle');tone(57,.11,.08)}
     if(beat%4!==2)tone(2*bass*2**(n/12),.23,.032,'sine',.04);
+    if(beat%4===2)tone(181,.08,.034,'triangle');
+    if(beat%2)tone(4219,.036,.009,'square');
+    if(beat%8===0)for(let degree of [0,4,7])tone(2*bass*2**(degree/12),.86,.014);
     beat++;nextBeat=now+30/(fast?126:104);
   }
 }
@@ -303,20 +328,21 @@ function start(multi=false){
   renderTime=-1000;started=true;$('splash').hidden=true;$('hud').hidden=false;
   enableAudio();
   resetQuality();
-  if(!job&&!wp&&!save.done.includes(0))setJob(0);
+
   if(multi)phone('online');else notify(job?'Följ de gröna portarna':'Välj uppdrag i mobilen');
 }
 $('kit').onclick=kitAction;$('shop').onclick=openVital;
-$('pulse').onpointerdown=e=>{e.preventDefault();pulse()};
-$('pulse').onclick=e=>{if(!e.detail)pulse()};
+$('interact').onclick=interact;
+$('condition').onclick=()=>{if(driving())phone('car')};
 $('play').onclick=()=>start();$('multi').onclick=()=>start(true);
 $('help').onclick=()=>phone('guide');$('device').onclick=()=>phone('home');
 $('mapKey').onclick=()=>phone('map');$('pause').onclick=()=>phone('pause');
-$('mission').onclick=()=>phone(duel?'online':'missions');$('enter').onclick=toggleCar;
+$('mission').onclick=()=>phone(duel?'online':job?.route.heist?'heists':'missions');$('enter').onclick=beginEntry;
 $('close').onclick=()=>phone('');$('home').onclick=$('bar').onclick=()=>phone(started?'home':'');
 $('overlay').onclick=e=>{if(e.target===$('overlay'))phone('')};
 $('snap').onclick=shoot;$('cancelPhoto').onclick=hidePhoto;
 onkeydown=e=>{
+  if(downUntil||entry)return;
   let k=e.key.toLowerCase();
   if(k==='escape'){
     if(photoMode)hidePhoto();else phone(app?'':started?'pause':'');return;
@@ -328,10 +354,11 @@ onkeydown=e=>{
   if(photoMode){if(k==='enter')shoot();return}
   if(k===' '||k.startsWith('arrow'))e.preventDefault();
   if(!e.repeat){
-    if(k==='f')return pulse();
+    if(k==='f')return interact();
+    if(k==='r'&&driving())return phone('radio');
     if(k==='h')return kitAction();
     if(k==='b')return openVital();
-    if(k==='e')toggleCar();if(k===' ')jump();
+    if(k==='e')beginEntry();if(k===' ')jump();
   }
   held.add(k);
 };
@@ -363,12 +390,12 @@ for(let [id,k] of [['joystick','joy'],['gas','w'],['brake','s'],['hand',' ']]){
 }
 canvas.onpointerdown=e=>{
   if(!started||app)return;
-  canvas.setPointerCapture(e.pointerId);sight={x:e.clientX,y:e.clientY,id:e.pointerId};
+  canvas.setPointerCapture(e.pointerId);sight={x:e.clientX,y:e.clientY,id:e.pointerId,touch:e.pointerType==='touch'};
 };
 canvas.onpointermove=e=>{
   if(!sight||sight.id!==e.pointerId)return;
-  const factor=save.steer;
-  camYaw-=(e.clientX-sight.x)*.00435*factor;camPitch=clamp(camPitch+(e.clientY-sight.y)*.00186*factor,-.22,.72);
+  const factor=save.steer*(sight.touch?1:-1);
+  camYaw+=(e.clientX-sight.x)*.00435*factor;camPitch=clamp(camPitch-(e.clientY-sight.y)*.00186*factor,-.22,.72);
   sight.x=e.clientX;sight.y=e.clientY;lookTimeout=driving()?.84:2.45;
 };
 canvas.onlostpointercapture=()=>sight=null;
@@ -379,7 +406,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){resetInput();persist();sound()}
   else{lastTime=performance.now();if(started)enableAudio()}
 });
-let idleKey='',lastTime=performance.now(),lag=0,renderTime=0,qualityTime=lastTime;
+let lastWatch=0,idleKey='',lastTime=performance.now(),lag=0,renderTime=0,qualityTime=lastTime;
 function frame(now){
   requestAnimationFrame(frame);
   if(document.hidden)return;
@@ -394,6 +421,7 @@ function frame(now){
     while(lag>=1/120){step(1/120);lag-=1/120}
     network.tick(dt,now);
   }
+  if(app&&now-lastWatch>250){lastWatch=now;tickClock()}
   sound();
   // No repeated 3D work behind the phone or under the start screen.
   const signature=playing?'':[innerWidth,innerHeight,started,save.graphics,save.hour,save.model,save.colors[save.model],zoom,avatar.x,avatar.z,photoMode].join(',');
@@ -415,5 +443,5 @@ resetQuality();resolution(0);draw(0);
 $('play').disabled=$('multi').disabled=false;
 $('play').innerHTML=(save.done.length?'Fortsätt':'Spela')+icon('arrow');
 $('multi').innerHTML=icon('online')+'Spela med en vän';
-if(save.done.length)$('continue').textContent=save.done.length+' av 8 uppdrag klara  ·  '+cost(save.cash);
+if(save.done.length)$('continue').textContent=tourDone()+' av 8 uppdrag klara  ·  '+cost(save.cash);
 requestAnimationFrame(frame);

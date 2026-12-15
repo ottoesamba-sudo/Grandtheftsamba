@@ -32,7 +32,8 @@ function softwareRenderer(canvas){
       for(let x=0;x<W;x++,i++,X+=rx*d,Z+=rz*d){
         const ax=abs(X),az=abs(Z);
         let red,green,blue;
-        if(ax<=249&&az<=249){
+        let groundDepth=inv;
+        if(X>=-489&&X<=249&&az<=249){
           let a=abs(X-80*round(X/80)),b=abs(Z-80*round(Z/80));
           if(a>b){let swap=a;a=b;b=swap}
           let grit=((Math.imul(i^(X*131|0)^(Z*173|0),2654435761)>>>28)-7)*.81;
@@ -44,12 +45,16 @@ function softwareRenderer(canvas){
             if(abs(a-.18)<.086){red=249;green=182;blue=69}
             if(abs(a-7.35)<.1||abs(a-3.78)<.08&&b%6<3||b>9&&b<11.6&&a%1.3<.66){red=227;green=221;blue=216}
           }
-        }else if(X>=-287&&X<=307&&az<=307){red=235;green=204;blue=153}
-        else{
+        }else if(X>=-526&&X<=306&&az<=306){
+          const wet=max(0,X-296,-516-X,az-296)*.1;
+          red=235-62*wet;green=204-43*wet;blue=153-23*wet;
+          groundDepth=wet?inv*e[1]/(e[1]+.1+wet*.427):landDepth;
+        }else{
+          groundDepth=seaDepth;
           let wave=(floor((X+Z)*5+t*2)*37+floor(Z*8-t)*89)&31;
           red=27+wave;green=159+wave;blue=169+wave;
         }
-        depth[i]=X>=-287&&X<=307&&az<=307?landDepth:seaDepth;
+        depth[i]=groundDepth;
         pixels[i]=rgb(red*light+R,green*light+G,blue*light+B);
       }
     }
@@ -169,7 +174,7 @@ function softwareRenderer(canvas){
 function cpuPipeline(canvas){
   if(typeof Worker==='undefined'||typeof ImageData==='undefined')return softwareRenderer(canvas);
   let worker;
-  try{worker=new Worker('./raster-worker.js?v=5')}catch{return softwareRenderer(canvas)}
+  try{worker=new Worker('./raster-worker.js?v=6')}catch{return softwareRenderer(canvas)}
   const ctx=canvas.getContext('2d',{alpha:false}),ids=new WeakMap();
   let next=1,busy=false,fallback=null;
   const gpu={gl:null,render,ms:0,waiting:()=>busy};
