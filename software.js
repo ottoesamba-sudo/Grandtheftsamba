@@ -2,8 +2,8 @@
 // smaller color/depth buffer. Horizontal ground is raycast one row at a time.
 function softwareRenderer(canvas){
   const screen=canvas.getContext('2d',{alpha:false});
-  let image,pixels,depth,W,H,view,day;
-  const sun=norm([.58,.46,-.86]);
+  let image,pixels,depth,W,H,view,day,staticPixels,staticDepth,cacheKey;
+  const sun=norm([.565,.295,-.86]);
   const rgb=(r,g,b)=>0xff000000|(min(255,b|0)<<16)|(min(255,g|0)<<8)|min(255,r|0);
   function ground(t){
     const c=view,f=c.f,u=c.u,r=c.r,e=c.eye,sx=2/W/c.x;
@@ -18,8 +18,8 @@ function softwareRenderer(canvas){
         const R=mix(65+185*day,8+38*day,h),G=mix(43+158*day,18+106*day,h),B=mix(78+90*day,38+160*day,h);
         let dp=sunZ+sunY*vh;
         for(let x=0,l=-1/c.x;x<W;x++,l+=sx,i++){
-          let s=dp+sunX*l,a=s>0?s*s/(q+l*l):0,m=a>.9986?236:day*72*a*a*a*a;
-          pixels[i]=rgb(R+m,G+m*.7,B+m*.33);
+          let s=dp+sunX*l,a=s>0?s*s/(q+l*l):0,m=a>.9986?246:day*(92*a*a*a*a+98*a**22);
+          pixels[i]=rgb(R+m,G+m*.64,B+m*.28);
         }
         continue;
       }
@@ -33,7 +33,10 @@ function softwareRenderer(canvas){
           let a=abs(X-80*round(X/80)),b=abs(Z-80*round(Z/80));
           if(a>b){let swap=a;a=b;b=swap}
           let grit=((Math.imul(i^(X*131|0)^(Z*173|0),2654435761)>>>28)-7)*.81;
-          red=60+grit;green=65+grit;blue=79+grit;
+          const patch=((Math.imul((X*2|0)^(Z*4|0),878117)>>>24)&15)*.36;
+          let shine=max(0,(246-ax)/44);
+          shine=day*max(0,-vz)*max(0,vx+.28)*(1-min(1,shine))*19;
+          red=49+grit+shine+patch;green=54+grit+shine*.78+patch;blue=67+grit+shine*.44+patch;
           if(b>8.6){
             if(abs(a-.18)<.086){red=249;green=182;blue=69}
             if(abs(a-7.35)<.1||abs(a-3.78)<.08&&b%6<3||b>9&&b<11.6&&a%1.3<.66){red=227;green=221;blue=216}
@@ -108,6 +111,9 @@ function softwareRenderer(canvas){
       let t1=x1*ux+y1*u[1]+z1*uz+ut,t2=x2*ux+y2*u[1]+z2*uz+ut,t3=x3*ux+y3*u[1]+z3*uz+ut;
       if(min(t1,t2,t3)*view.y>max(q1,q2,q3)||max(t1,t2,t3)*view.y< -max(q1,q2,q3))continue;
       let nx=arr[j+3],ny=arr[j+4],nz=arr[j+5];
+      if(k===4||k===3||k===13||k===14){
+        nx=(nx+arr[j+15]+arr[j+27])/3;ny=(ny+arr[j+16]+arr[j+28])/3;nz=(nz+arr[j+17]+arr[j+29])/3;
+      }
       let side=nx*(co*X+si*Z+x1)+ny*(Y+y1)+nz*(co*Z-si*X+z1)>0?-1:1;
       let direct=max(0,(nx*sx+ny*sun[1]+nz*sz)*side);
       let ambient=.16+.44*day+.07*side*ny,lit=day*direct;
@@ -118,6 +124,14 @@ function softwareRenderer(canvas){
       let green=255*arr[j+7]*(glow?1:ambient+lit*.6+.04)+shine;
       let blue=255*arr[j+8]*(glow?1:ambient+lit*.38+.15)+shine;
       if(k===8){red=14;green=120;blue=135}
+      if(k===4||k===3){
+        const sheen=day*(11+max(0,side*ny)*42+max(0,side*ny-.4)*46);
+        red+=sheen;green+=sheen*.9;blue+=sheen*.86;
+      }
+      if(k===16){
+        haze=.56+.07*direct-.11*y1/152;
+        red=32+direct*31;green=57+direct*53;blue=58+direct*36;
+      }
       if(k===10){red=184*day+23;green=177*day+23;blue=151*day+43}
       let color=rgb(mix(red,65+185*day,haze),mix(green,43+158*day,haze),mix(blue,78+90*day,haze));
       if(min(q1,q2,q3)<near){clip([h1,t1,q1],[h2,t2,q2],[h3,t3,q3],color,k===2);continue}
@@ -132,14 +146,59 @@ function softwareRenderer(canvas){
     if(W!==canvas.width||H!==canvas.height){
       W=canvas.width;H=canvas.height;image=screen.createImageData(W,H);
       pixels=new Uint32Array(image.data.buffer);depth=new Float32Array(W*H);
+      staticPixels=new Uint32Array(W*H);staticDepth=new Float32Array(W*H);cacheKey=null;
     }
-    depth.fill(0);ground(t);
-    for(let o of world){
-      let x=o.x-c.eye[0],z=o.z-c.eye[2],a=x*c.f[0]+z*c.f[2],b=x*c.r[0]+z*c.r[2];
-      if(o.far||(a>-61&&hypot(x,z)<199&&abs(b)<(max(0,a)+66)/c.x+62))mesh(o);
-    }
+    // Parked vehicles and open phones usually leave the camera unchanged.
+    const key=[...c.eye,...c.f,c.x,c.y,day].map(v=>round(v*1500)).join(',');
+    if(cacheKey!==key){
+      depth.fill(0);ground(t);
+      for(let o of world){
+        let x=o.x-c.eye[0],z=o.z-c.eye[2],a=x*c.f[0]+z*c.f[2],b=x*c.r[0]+z*c.r[2];
+        if(o.far||(a>-61&&hypot(x,z)<185&&abs(b)<(max(0,a)+64)/c.x+62))mesh(o);
+      }
+      staticPixels.set(pixels);staticDepth.set(depth);cacheKey=key;
+    }else{pixels.set(staticPixels);depth.set(staticDepth)}
     for(let actor of actors)mesh(...actor);
     screen.putImageData(image,0,0);
   }
   return {gl:null,render};
+}
+
+// Keep GPU mode synchronous. On CPU-only devices the main thread handles
+// input, simulation, audio and HUD while the worker draws the latest view.
+function cpuPipeline(canvas){
+  if(typeof Worker==='undefined'||typeof ImageData==='undefined')return softwareRenderer(canvas);
+  let worker;
+  try{worker=new Worker('./raster-worker.js?v=4')}catch{return softwareRenderer(canvas)}
+  const ctx=canvas.getContext('2d',{alpha:false}),ids=new WeakMap();
+  let next=1,busy=false,fallback=null;
+  const gpu={gl:null,render,ms:0,waiting:()=>busy};
+  let startTime=0;
+  worker.onmessage=({data})=>{
+    busy=false;
+    const {width,height,buffer}=data;
+    if(canvas.width===width&&canvas.height===height)ctx.putImageData(new ImageData(new Uint8ClampedArray(buffer),width,height),0,0);
+    gpu.ms=performance.now()-startTime;
+  };
+  worker.onerror=e=>{
+    e.preventDefault();worker.terminate();busy=false;
+    fallback=softwareRenderer(canvas);
+  };
+  function render(c,time,light,world,actors,high){
+    if(fallback)return fallback.render(c,time,light,world,actors,high);
+    if(busy)return;
+    const geometry=[];
+    function register(obj){
+      let id=ids.get(obj);
+      if(!id||obj.dynamic){
+        if(!id){id=next++;ids.set(obj,id)}
+        geometry.push({id,x:obj.x,z:obj.z,far:obj.far,cpu:obj.cpu});
+      }
+      return id;
+    }
+    const area=world.map(register),list=actors.map(([o,x,y,z,a])=>[register(o),x,y,z,a]);
+    busy=true;startTime=performance.now();
+    worker.postMessage({w:canvas.width,h:canvas.height,c,time,light,geometry,area,actors:list});
+  }
+  return gpu;
 }

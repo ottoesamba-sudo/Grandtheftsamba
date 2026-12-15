@@ -16,12 +16,11 @@ const locations=[['Stranden',241,40],['Pariserhjulet',258,-160],['Fyren',180,-25
 function district({x,z}){
   return z<-246?'Farol':x>249?'Praia Azul':z>=200?'Marina':x>=199?'Costa do Sol':x<-117?'Vila Velha':z<-120?'Norte':'Centro';
 }
-const seat=window.parent&&parent!==window?Number(new URLSearchParams(location.search).get('seat')):0;
-const saveKey=seat===2?'samba.guest.v1':'samba.v1';
+const saveKey='samba.v1';
 function readProgress(){
   try{return JSON.parse(localStorage.getItem(saveKey))||{}}catch{return {}}
 }
-const save=Object.assign({cash:100,done:[],owned:[0],model:0,colors:[0,1,2],found:[],best:{},sound:true,radio:0,graphics:0,posts:[],likes:[],hour:16.5},readProgress());
+const save=Object.assign({cash:100,done:[],owned:[0],model:0,colors:[0,1,2],found:[],best:{},sound:true,radio:0,graphics:0,steer:1,posts:[],likes:[],hour:16.5},readProgress());
 let storageWarning=false;
 function persist(){
   try{localStorage.setItem(saveKey,JSON.stringify(save))}
@@ -56,7 +55,7 @@ function setupPopulation(){
   }
   for(let i=0;i<75;i++){
     let dir=i%2===0?1:-1;
-    crowd.push({x:i%4===0?254:(i%6-3)*80+10.2,z:random()*471-235,a:dir===1?PI:0,v:1.04+random(),style:i%3});
+    crowd.push({x:i%4===0?254:(i%6-3)*80+10.2,z:random()*471-235,a:dir===1?PI:0,v:1.04+random(),style:i%6});
   }
 }
 function blocked(x,z,r){
@@ -196,22 +195,27 @@ function step(dt){
   if(driving()){
     let car=catalog[p.model],speed=abs(p.v),road=onRoad(p),top=road?car.speed:p.model===1?29:17;
     let brake=gas*p.v<0;
-    p.v+=gas*(brake?28:car.acc)*dt;
-    let friction=slide?18:gas?1:4.7;
+    const kick=1+.38*max(0,1-speed/15);
+    p.v+=gas*(brake?37:car.acc*kick)*dt;
+    let friction=slide?21:gas?.78:6.25;
     p.v=Math.sign(p.v)*max(0,abs(p.v)-friction*dt);
     if(p.v>top)p.v=max(top,p.v-dt*21);
     p.v=max(-12,p.v);
-    let steer=turn*clamp(speed/4,0,1)*Math.sign(p.v)*(slide?2.45:1.77-.014*speed);
-    p.a+=steer*dt;drift=mix(drift,slide?steer*.28:turn*speed*.002,1-exp(-dt*6.2));
+    const yawRate=slide?2.97:2.38/(1+speed*.016);
+    const steer=turn*save.steer*clamp(abs(p.v)/2.6,0,1)*Math.sign(p.v)*yawRate;
+    p.steering=mix(p.steering||0,turn*.34,1-exp(-dt*22));
+    p.braking=slide||brake?1:0;
+    p.a+=steer*dt;
+    drift=mix(drift,slide?steer*.195:turn*speed*.0008,1-exp(-dt*12));
     dx=sin(p.a-drift)*p.v*dt;dz=-cos(p.a-drift)*p.v*dt;
-    if(lookTimeout<0)camYaw+=delta(camYaw,p.a-drift*.54)*(1-exp(-5.3*dt));
+    if(lookTimeout<0)camYaw+=delta(camYaw,p.a-drift*.32)*(1-exp(-11.5*dt));
   }else{
     let mag=min(1,hypot(turn,gas)),running=slide||hypot(stick.x,stick.y)>.82;
     p.v=(onLand(p)?running?7.4:4.2:3.15)*mag;
     if(mag>.01){
       let dir=camYaw+atan2(turn,gas);
-      p.a+=delta(p.a,dir)*(1-exp(-dt*17));dx=sin(dir)*p.v*dt;dz=-cos(dir)*p.v*dt;
-      p.step+=p.v*dt*2.7;
+      p.a+=delta(p.a,dir)*(1-exp(-dt*29));dx=sin(dir)*p.v*dt;dz=-cos(dir)*p.v*dt;
+      p.step+=dt*min(11.9,p.v*2.48);
     }
     p.vy-=dt*12;p.y=max(0,p.y+p.vy*dt);if(!p.y)p.vy=0;
   }
@@ -234,6 +238,7 @@ function step(dt){
       p.v*=-.16;drift=0;
     }
   }
+  if(driving()&&!hit)p.roll=((p.roll||0)+p.v*dt)%900;
   tokens.forEach((v,i)=>{
     if(!save.found.includes(i)&&dist(v,p)<3.35){
       save.found.push(i);save.cash+=90;persist();tone(990,.26);

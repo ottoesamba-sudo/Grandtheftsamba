@@ -99,7 +99,7 @@ function onlinePage(){
     card('Två spelare anslutna',para('Orange prick visar din vän. Dela nya inlägg i Onda eller kör Strandduellen.')+
       btn('Hitta min vän','locate')+(duel?btn('Avbryt lopp','endrace'):n.requested?para('Väntar på svar…'):n.host?btn('Bjud in till lopp','invite','primary'):n.incoming?btn('Acceptera lopp','accept','primary'):para('Värden kan bjuda in till lopp.'))+
       para('Ett lopp avbryter ditt nuvarande uppdrag.'));
-  return seat?html+para('Använd Avsluta överst för att lämna delad skärm.'):html+btn('Lämna rummet','leave','wide');
+  return html+btn('Lämna rummet','leave','wide');
 }
 function phone(page){
   if(app==='feed'&&$('caption'))draft=$('caption').value;
@@ -155,6 +155,7 @@ function phone(page){
     case 'settings':
       html=card('Grafik',para('Auto justerar upplösningen efter bildfrekvensen. I sparläge stängs skuggor av och färre kvarter ritas.')+
         ['Auto','Sparläge','Hög'].map((s,i)=>btn(s,'gfx:'+i,save.graphics===i?'primary':'')).join(''))+
+        card('Styrkänslighet',[[.78,'Mjuk'],[1,'Direkt'],[1.23,'Snabb']].map(([v,s])=>btn(s,'steer:'+v,save.steer===v?'primary':'')).join(''))+
         card('Spelvärld',btn(save.sound?'Ljud på':'Ljud av','sound')+btn('Byt kameravstånd','zoom')+btn('Byt tid på dygnet','hour')+btn('Tillbaka till vägen','reset'))+
         card('Framsteg',para(save.done.length+' av 8 uppdrag · '+save.found.length+' av 12 solmärken · '+save.owned.length+' av 3 bilar'));break;
     case 'pause':
@@ -194,7 +195,7 @@ $('inside').onclick=async e=>{
   if(duel&&['get','reset','job','stop','clear','paint'].includes(op))return notify('Slutför loppet först');
   switch(op){
     case 'resume':return phone('');
-    case 'quit':if(seat){parent.location.href='./';return}network.leave();started=false;phone('');$('splash').hidden=false;persist();return;
+    case 'quit':network.leave();started=false;phone('');$('splash').hidden=false;persist();return;
     case 'job':if(job?.i!==i)setJob(i);return phone('');
     case 'stop':setJob(null);return phone('');
     case 'clear':wp=null;return phone('');
@@ -210,6 +211,7 @@ $('inside').onclick=async e=>{
     case 'hour':if(network.state==='live'&&!network.host)return notify('Värden styr tiden');save.hour=(save.hour+6)%24;break;
     case 'sound':save.sound=!save.sound;break;
     case 'zoom':zoom=zoom===1?1.38:1;return phone('');
+    case 'steer':save.steer=i;break;
     case 'gfx':save.graphics=i;resetQuality();break;
     case 'music':save.radio=i;if(i)save.sound=true;break;
     case 'host':return network.connect();

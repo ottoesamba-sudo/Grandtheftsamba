@@ -1,15 +1,28 @@
 const canvas=$('sea'),gpu=renderer(canvas,atlasCanvas()),gl=gpu.gl;
 const world=city(gl);setupPopulation();
-const cars=new Map(),people=new Map(),extras=new Mesh();
-function vehicle(m,c){
-  const key=m*10+c;
-  if(!cars.has(key))cars.set(key,automobile(m,c).upload(gl));
+const cars=new Map(),people=new Map(),extras=new Mesh(),rigs=new Map();
+function vehicle(m,c,detailed=true){
+  const key=m*10+c+(detailed?0:100);
+  if(!cars.has(key))cars.set(key,automobile(m,c,detailed).upload(gl));
   return cars.get(key);
 }
+function getRig(style,close){
+  const key=style+(close?100:0);
+  if(!rigs.has(key))rigs.set(key,character(style,close));
+  return rigs.get(key);
+}
 function pedestrian(style,step){
+  // Reuse a limited set of gait poses for the distant crowd.
   let key=style*16+step;
-  if(!people.has(key))people.set(key,person(sin(step*tau/10),[0x16b59a,0xe5643a,0xeee7d9,0x2989bf][style]).upload(gl));
+  if(!people.has(key))people.set(key,pose(getRig(style,false),step*tau/10,1).upload(gl));
   return people.get(key);
+}
+const leadMesh=new Mesh(),partnerMesh=new Mesh();
+function animated(o,style){
+  const mesh=o===avatar?leadMesh:partnerMesh,rig=getRig(style,true);
+  const speed=abs(o.v),cycle=o===avatar?o.step:playTime*min(11.9,speed*2.48);
+  pose(rig,cycle,min(1,speed*.6),clamp((speed-4.25)/3,0,1),min(1,o.y*2),mesh);
+  return mesh.upload(gl,true);
 }
 function circle(b,p,y,r,w,color){
   for(let i=0;i<36;i++){
@@ -21,13 +34,14 @@ function drawActors(){
   const list=[],p=avatar;
   const renderPlayer=(o,style=0)=>{
     let swim=atSea(o),height=swim?-1.84:(onRoad(o)?0:.1);
-    let mesh=o.model<0?pedestrian(style,abs(o.v)<.1?0:floor((o.step||playTime*10)*1.6)%10):vehicle(o.model,o.color);
-    list.push([mesh,o.x,height+o.y,o.z,o.a]);
+    let mesh=o.model<0?animated(o,style):vehicle(o.model,o.color);
+    list.push([mesh,o.x,height+o.y,o.z,o.a,o.roll||0,o.steering||0,o.braking||0]);
+    if(o.model<0&&!swim)extras.plane(o.x,height+.014,o.z,.59,.46,0x141820,12);
   };
   if(!started){list.push([vehicle(save.model,save.colors[save.model]),242,0,42,0]);return list}
-  for(let o of traffic)if(dist(p,o)<154)list.push([vehicle(o.model,o.color),o.x,0,o.z,o.a]);
-  for(let o of parked)if(dist(p,o)<132)list.push([vehicle(o.model,o.color),o.x,0,o.z,o.a]);
-  for(let o of crowd)if(dist(p,o)<77)list.push([pedestrian(1+o.style,floor((playTime*o.v*6)%10)),o.x,.1,o.z,o.a]);
+  for(let o of traffic)if(dist(p,o)<(gl?146:97))list.push([vehicle(o.model,o.color,dist(o,p)<21),o.x,0,o.z,o.a,playTime*(o.v||0)]);
+  for(let o of parked)if(dist(p,o)<(gl?130:85))list.push([vehicle(o.model,o.color,dist(o,p)<21),o.x,0,o.z,o.a,playTime*(o.v||0)]);
+  for(let o of crowd)if(dist(p,o)<(gl?66:42))list.push([pedestrian(1+o.style,floor((playTime*o.v*5.95+o.x+400)%10)),o.x,.1,o.z,o.a]);
   renderPlayer(p);if(friend)renderPlayer(friend,3);
   if(!photoMode){
     const t=target(),C=0x65ffcd;
@@ -59,10 +73,11 @@ function getView(){
   }
   let car=driving(),h=atSea(p)?-.16:car?1.06:1.28+p.y*.41;
   let dir=[sin(camYaw),0,-cos(camYaw)],distance=(car?7.4+abs(p.v)*.036:4.18)*zoom*(aspect<.94?1.24:1);
-  let dy=(car?2.36:1.08)+camPitch*distance;
+  let dy=(car?2.03:.84)+camPitch*distance;
   let from=[p.x,h,p.z],aim=add(from,dir.map(v=>v*(car?3.5:1.7)));
   aim[1]-=camPitch*2;
   let eye=add(from,[-dir[0]*distance,dy,-dir[2]*distance]);
+  eye[1]=max(.39,eye[1]);
   for(let d=.28;d<distance;d+=.33){
     let x=p.x-dir[0]*d,z=p.z-dir[2]*d;
     if(blocked(x,z,.24)){
@@ -73,26 +88,28 @@ function getView(){
 }
 let scale=1,high=true,sampleTime=0,frames=0;
 function resetQuality(){
-  scale=[1,.72,1.6][save.graphics];high=save.graphics!==1;sampleTime=0;frames=0;
+  scale=[1.28,.84,2][save.graphics];high=save.graphics!==1;sampleTime=0;frames=0;
 }
 function resolution(dt){
   sampleTime+=dt;frames++;
-  if(sampleTime>2){
+  if(sampleTime>1.1){
     let fps=frames/sampleTime;
     if(save.graphics===0){
-      if(fps<34){scale=max(.63,scale-.12);if(fps<25||scale<.76)high=false}
-      if(fps>53){scale=min(1.3,scale+.06);if(scale>1.13)high=true}
+      if(fps<40){scale=max(.74,scale-.14);if(fps<30||scale<.81)high=false}
+      if(fps>54){scale=min(1.55,scale+.08);if(scale>1.21)high=true}
     }
     frames=0;sampleTime=0;
   }
-  let factor=min(window.devicePixelRatio||1,scale,sqrt((seat?(gl?535000:155000):!gl?(save.graphics===2?680000:save.graphics===1?150000:325000):save.graphics===2?2600000:1500000)/(innerWidth*innerHeight)));
+  const pixels=gl?[2050000,960000,3550000]:[425000*min(1.36,scale*scale),205000,910000];
+  const budget=!gl&&!started?950000:pixels[save.graphics];
+  let factor=min(window.devicePixelRatio||1,scale,sqrt(budget/(innerWidth*innerHeight)));
   let w=max(2,round(innerWidth*factor)),h=max(2,round(innerHeight*factor));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
 }
 function draw(time){
   let light=started?clamp(sin((save.hour-6)*PI/12)*1.8+.22,.085,1):1;
   let c=getView();
-  gpu.render(c,time,light,world,drawActors(),high&&(!seat||save.graphics===2));
+  gpu.render(c,time,light,world,drawActors(),high,started&&driving()?avatar:null);
   return c;
 }
 let lastHud=0,wasDriving;
@@ -163,14 +180,14 @@ function sound(){
 }
 
 const touches=new Map();
-let sight=null;
+let sight=null,pad=null;
 function resetInput(){
-  held.clear();stick.x=stick.y=0;sight=null;touches.clear();
+  held.clear();stick.x=stick.y=0;sight=pad=null;touches.clear();
   $('nub').style.transform='none';document.querySelectorAll('.pressed').forEach(b=>b.classList.remove('pressed'));
 }
 function hidePhoto(){photoMode=false;$('photo').hidden=true;phone('')}
 function shoot(){
-  draw(playTime);
+  if(gl)draw(playTime);
   const c=document.createElement('canvas');c.width=404;c.height=clamp(round(404*canvas.height/canvas.width),180,475);
   c.getContext('2d').drawImage(canvas,0,0,c.width,c.height);
   picture=c.toDataURL('image/jpeg',.69);
@@ -178,8 +195,8 @@ function shoot(){
   stepJob(true);hidePhoto();phone('feed');tone(690,.07);
 }
 function start(multi=false){
-  started=true;$('splash').hidden=true;$('hud').hidden=false;
-  if(!seat)enableAudio();
+  renderTime=-1000;started=true;$('splash').hidden=true;$('hud').hidden=false;
+  enableAudio();
   resetQuality();
   if(!job&&!wp&&!save.done.includes(0))setJob(0);
   if(multi)phone('online');else notify(job?'Följ de gröna portarna':'Välj uppdrag i mobilen');
@@ -210,23 +227,24 @@ onblur=resetInput;
 if(navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
 window.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.classList.add('touch')});
 function joy(e){
-  let rect=$('joystick').getBoundingClientRect(),r=rect.width*.32;
-  let x=(e.clientX-rect.left-rect.width*.5)/r,y=(e.clientY-rect.top-rect.height*.5)/r;
-  let l=max(1,hypot(x,y));
-  stick.x=clamp(x/(driving()?1:l),-1,1);stick.y=driving()?0:y/l;
+  if(!pad)return;
+  const r=pad.width*.285;
+  const x=(e.clientX-pad.left-pad.width*.5)/r,y=(e.clientY-pad.top-pad.height*.5)/r;
+  const l=max(1,hypot(x,y));
+  stick.x=driving()?clamp(x*1.14,-1,1):x/l;stick.y=driving()?0:y/l;
   $('nub').style.transform='translate('+stick.x*r+'px,'+stick.y*r+'px)';
 }
 for(let [id,k] of [['joystick','joy'],['gas','w'],['brake','s'],['hand',' ']]){
   const b=$(id);
   b.onpointerdown=e=>{
     e.preventDefault();b.setPointerCapture(e.pointerId);touches.set(e.pointerId,k);b.classList.add('pressed');
-    if(k==='joy')joy(e);else{held.add(k);if(k===' ')jump()}
+    if(k==='joy'){pad=b.getBoundingClientRect();joy(e)}else{held.add(k);if(k===' ')jump()}
   };
   b.onpointermove=e=>{if(touches.get(e.pointerId)==='joy')joy(e)};
   b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{
     if(!touches.delete(e.pointerId))return;
     b.classList.remove('pressed');held.delete(k);
-    if(k==='joy'){stick.x=stick.y=0;$('nub').style.transform='none'}
+    if(k==='joy'){pad=null;stick.x=stick.y=0;$('nub').style.transform='none'}
   };
 }
 canvas.onpointerdown=e=>{
@@ -236,7 +254,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
   if(!sight||sight.id!==e.pointerId)return;
   camYaw-=(e.clientX-sight.x)*.006;camPitch=clamp(camPitch+(e.clientY-sight.y)*.0025,-.22,.72);
-  sight.x=e.clientX;sight.y=e.clientY;lookTimeout=2.45;
+  sight.x=e.clientX;sight.y=e.clientY;lookTimeout=driving()?.84:2.45;
 };
 canvas.onlostpointercapture=()=>sight=null;
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();persist();notify('Grafiken pausades. Väntar på återställning…',30000)});
@@ -246,23 +264,28 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){resetInput();persist();sound()}
   else{lastTime=performance.now();if(started)enableAudio()}
 });
-let lastTime=performance.now(),lag=0,renderTime=0;
+let lastTime=performance.now(),lag=0,renderTime=0,qualityTime=lastTime;
 function frame(now){
   requestAnimationFrame(frame);
   if(document.hidden)return;
   if(!$('toast').hidden&&now>toastEnd)$('toast').hidden=true;
   const online=network.state==='live';
-  if((!started||app&&!online)&&now-renderTime<(gl?65:240))return;
-  if((save.graphics===1||!gl||seat)&&now-renderTime<31)return;
-  let dt=clamp((now-lastTime)/1000,0,.12);lastTime=renderTime=now;
-  if(started&&(!app||online)){
+  // Input and physics keep running when the renderer skips a frame.
+  const playing=started&&(!app||online);
+  const dt=clamp((now-lastTime)/1000,0,.18);
+  lastTime=now;
+  if(playing){
     lag+=dt;
-    while(lag>=1/60){step(1/60);lag-=1/60}
-    network.tick(dt,now);resolution(dt);
-  }else{
-    resolution(0);sampleTime=frames=0;
+    while(lag>=1/120){step(1/120);lag-=1/120}
+    network.tick(dt,now);
   }
   sound();
+  const interval=playing?(save.graphics===1?31:0):gl?80:600;
+  if(now-renderTime<interval||gpu.waiting?.())return;
+  renderTime=now;
+  if(playing)resolution(clamp((now-qualityTime)/1000,.003,.24));
+  else{resolution(0);sampleTime=frames=0;}
+  qualityTime=now;
   const c=draw(started?playTime:now*.001);hud(c,now);
 }
 resetQuality();resolution(0);draw(0);

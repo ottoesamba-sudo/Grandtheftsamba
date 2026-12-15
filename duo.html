@@ -2,61 +2,9 @@
 <html lang="sv">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-  <title>Samba — Delad skärm</title>
-  <link rel="icon" href="./sun.svg">
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;position:fixed;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr);gap:3px;background:#0b1823;color:white;font:600 14px -apple-system,Arial,sans-serif;overscroll-behavior:none}
-    nav{grid-column:span 2;display:flex;align-items:center;justify-content:space-between;padding:max(4px,env(safe-area-inset-top)) 12px 1px;gap:6px}
-    span{color:#87fbd2}span:last-child{color:#ffb773;text-align:right}
-    div{display:flex;gap:6px}
-    button,a{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 15px;border:none;border-radius:20px;font:inherit;color:#122535;background:#79fbce;cursor:pointer;touch-action:manipulation}
-    a{background:#ffffff1a;color:white}button:disabled{opacity:.5}
-    iframe{width:100%;height:100%;border:0;min-width:0}
-    @media(pointer:coarse),(max-width:870px){small{display:none}}
-    @media(orientation:portrait){body{grid-template-columns:100%;grid-template-rows:auto 1fr 1fr;grid-auto-rows:minmax(0,1fr)}nav{grid-column:1}iframe{min-height:0}}
-    @media(max-width:500px){nav{font-size:11px}button,a{padding:0 9px}}
-  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="refresh" content="0;url=./">
+  <title>Samba — Costa Azul</title>
 </head>
-<body>
-  <nav><span>Spelare 1 <small> · WASD / E / mellanslag</small></span><div><button id="race" disabled>Laddar…</button><a href="./">Avsluta</a></div><span>Spelare 2 <small> · Pilar / L / K</small></span></nav>
-  <iframe title="Spelare 1" src="./index.html?seat=1"></iframe>
-  <iframe title="Spelare 2" src="./index.html?seat=2"></iframe>
-  <script>
-    const views=[...document.querySelectorAll('iframe')],ready=new Set(),button=document.getElementById('race');
-    function send(i,msg){views[i].contentWindow.postMessage(msg,location.origin)}
-    function keys(key,down){
-      let side=key.startsWith('arrow')||['k','l'].includes(key)?1:0;
-      if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','e','l',' ','k','shift'].includes(key)){
-        send(side,{kind:'key',key:({k:' ',l:'e'})[key]||key,down});
-      }
-    }
-    function clear(){for(let i=0;i<2;i++)send(i,{kind:'clear'})}
-    function handle(e){
-      if(e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
-      if(e.key===' '||e.key.startsWith('Arrow'))e.preventDefault();
-      keys(e.key.toLowerCase(),e.type==='keydown');
-    }
-    onkeydown=onkeyup=handle;onblur=clear;
-    onmessage=e=>{
-      if(e.origin!==location.origin||!e.data)return;
-      let i=views.findIndex(f=>f.contentWindow===e.source);if(i<0)return;
-      const d=e.data;
-      if(d.kind==='ready'){
-        ready.add(i);
-        if(ready.size===2){
-          for(let side=0;side<2;side++)send(side,{kind:'begin'});
-          button.disabled=false;button.textContent='Starta lopp';
-        }
-      }else if(d.kind==='game')send(1-i,d);
-      else if(d.kind==='input')keys(d.key,d.down);
-      else if(d.kind==='clear')clear();
-    };
-    button.onclick=()=>{
-      for(let i=0;i<2;i++)send(i,{kind:'race'});
-      button.textContent='Starta om lopp';button.blur();
-    };
-  </script>
-</body>
+<body><a href="./">Öppna Samba i en hel spelvy</a></body>
 </html>

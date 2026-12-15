@@ -20,11 +20,7 @@ Välj **Spela**. Följ portarna längs strandvägen, tjäna spelvalutan S och l�
 | Mobil eller karta | Telefonen eller minikartan | P eller M |
 | Paus | Pausknappen | Esc |
 
-På stranden kan du simma. Gå fram till en parkerad bil för att låna den. Hämta din egen bil från **Garage**. Du kan välja mellan åtta lacker. Om du fastnar finns **Tillbaka till vägen** i spelmenyn. Under **Val** kan du ändra grafik, ljud, kameravstånd och tid på dygnet.
-
-### Två på samma enhet
-
-Välj **Delad skärm**. Kör tillsammans direkt eller tryck på **Starta lopp**. Liggande läge delar iPaden mellan vänster och höger spelare. Stående läge ger varsin halva ovanför och nedanför. Spelare två har en egen lokal sparfil och använder piltangenter, L för att kliva i eller ur och K för handbroms eller hopp på dator. Båda kan öppna sina egna mobiler. I delat läge går all kommunikation lokalt mellan skärmarna.
+På stranden kan du simma. Gå fram till en parkerad bil för att låna den. Hämta din egen bil från **Garage**. Du kan välja mellan åtta lacker. Om du fastnar finns **Tillbaka till vägen** i spelmenyn. I mobilen under **Val** kan du ändra grafik, styrkänslighet, ljud, kameravstånd och tid på dygnet. Välj **Hög** för skarpast bild på en snabb enhet. **Auto** anpassar upplösningen under körning. Styrningen börjar i **Direkt** och kan ändras till **Mjuk** eller **Snabb**. Både ensamspel och onlinespel använder hela spelvyn.
 
 ### Spela tillsammans på olika enheter
 
@@ -41,7 +37,7 @@ Spelarna delar position, trafiklägen, dygnstid, ett vänskapslopp och nya inlä
 
 Uppklarade uppdrag, bästa tider, solmärken, pengar, bilar, inställningar och upp till 14 lokala inlägg lagras i webbläsarens localStorage. Pågående uppdrag, position och rumsinlägg följer inte med efter en omladdning. Tidigare lokala inlägg skickas aldrig till en vän.
 
-Alla modeller byggs av egen geometri i models.js. Motorn i engine.js använder WebGL 2 med områdesindelning, återanvända modeller och skuggkartor. Auto justerar upplösningen utifrån bildfrekvens. Sparläge minskar ritavståndet, slår av skuggor och begränsar bildfrekvensen till cirka 30 bilder per sekund. Grafiken är stiliserad. Prestandan beror på enhet och webbläsare.
+Alla modeller byggs av egen geometri i models.js. Motorn i engine.js använder WebGL 2 med områdesindelning, återanvända modeller och skuggkartor. Auto justerar upplösningen utifrån bildfrekvens. Sparläge minskar ritavståndet, slår av skuggor och begränsar bildfrekvensen till cirka 30 bilder per sekund. Spelfysiken tar steg på 1/120 sekund, oberoende av hur ofta spelet ritar en bild. Utan WebGL 2 ritar en separat arbetstråd om webbläsaren stöder det. Reservläget har enklare material, ljus och hjul utan rotationsanimation. Grafiken är stiliserad. Prestandan beror på enhet och webbläsare.
 
 Det här är ett mindre fristående spel med åtta uppdrag, tre bilmodeller, fri körning och en mobil. Det saknar bland annat byggnadsinteriörer och en permanent delad värld.
 
@@ -49,4 +45,4 @@ Det här är ett mindre fristående spel med åtta uppdrag, tre bilmodeller, fri
 
 Kör `python3 -m http.server 8080` i projektmappen och öppna [localhost](http://localhost:8080). Ingen byggprocess behövs.
 
-Kör `node tests/smoke.cjs` med Node 22 eller senare. Testet använder förenklade DOM- och grafikobjekt. Det kontrollerar bland annat uppdragssteg, fordonsbyte samt meddelanden mellan två simulerade klienter. Det testar inte webbläsarens grafikdrivrutin, internetanslutning eller verklig iPad-prestanda.
+Kör `node tests/raster.cjs` för att kontrollera reservgrafiken. Kör `node tests/smoke.cjs` med Node 22 eller senare. Testet använder förenklade DOM- och grafikobjekt. Det kontrollerar bland annat uppdragssteg, fordonsbyte samt meddelanden mellan två simulerade klienter. Det testar inte webbläsarens grafikdrivrutin, internetanslutning eller verklig iPad-prestanda.

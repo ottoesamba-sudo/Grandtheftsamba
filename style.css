@@ -129,8 +129,6 @@ input,textarea{width:100%;padding:12px;background:#08121f;resize:none;user-selec
   #inside .widget{display:none}.apps i{width:45px;height:45px;border-radius:14px}
 }
 
-#splitLink{display:inline-flex;gap:10px;justify-content:center;align-items:center;text-decoration:none;color:#fff;padding:0 3px;min-height:46px;font-size:15px;font-weight:700;text-shadow:0 2px 6px #0006}
-#splitLink span{background:#18344c;border:1px solid #fff8;border-radius:6px;padding:2px 5px;font-size:11px;color:var(--a)}
 #overlay{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
 @media(max-height:520px){#sfoot span{display:none}#sfoot{justify-content:flex-end;pointer-events:none}#help{pointer-events:auto}}
 @media(max-width:710px) and (min-height:520px){

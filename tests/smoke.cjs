@@ -21,7 +21,7 @@ doIt('start();frame(performance.now()+40)');return doIt
 }
 let a=instance(),b=instance();
 a(`held.add('w');for(let i=0;i<130;i++)step(1/60);
-console.log(avatar,job.stage);assert(avatar.z<30);held.clear();avatar.v=0;
+assert(avatar.z<30);held.clear();avatar.v=0;
 toggleCar();assert(!driving());jump();step(1/60);assert(avatar.y>0);toggleCar();assert(driving());
 for(let k of Object.keys(apps)){phone(k);if(photoMode)shoot();phone('')}
 phone('feed');$('caption').value='Hej';postNow();assert(save.posts.length===1);phone('');
@@ -46,3 +46,38 @@ a('assert.equal(roomPosts[0].text,"Onda!");network.requested=true;network.send({
 b('assert(network.incoming);network.requested=true;network.send({t:"accept"})');
 a('assert(duel);duel.count=0;for(let p of duelRoute.points){Object.assign(avatar,p);stepJob()}');
 b('assert(!duel)');console.log('Pass');
+
+// A tap must take effect on the next physics step, including between draws.
+a(`
+  phone('');setJob(null);Object.assign(avatar,{x:242,z:42,v:0,a:0,model:0});
+  camYaw=0;stick.x=stick.y=0;held.clear();
+  const finger=(pointerId,clientX=100,clientY=100)=>({pointerId,clientX,clientY,preventDefault(){}});
+  for(const name of ['joystick','gas','brake'])$(name).setPointerCapture=()=>{};
+  $('gas').onpointerdown(finger(1));
+  $('joystick').onpointerdown(finger(2,155));step(1/120);
+  assert(avatar.v>0&&avatar.a>0&&camYaw>0);
+  $('joystick').onpointercancel(finger(2));assert.equal(stick.x,0);assert(held.has('w'));
+  $('gas').onpointerup(finger(1));assert(!held.has('w'));
+  const turnAt=s=>{
+    avatar.a=0;avatar.v=11;stick.x=.7;save.steer=s;step(1/120);return avatar.a;
+  };
+  assert(turnAt(1.23)>turnAt(1)&&turnAt(1)>turnAt(.78));
+  save.steer=1;stick.x=0;avatar.v=15;
+  $('brake').onpointerdown(finger(3));step(1/120);assert(avatar.v<14.75);
+  $('brake').onpointerup(finger(3));
+  assert.equal(held.size,0);
+  for(let i=0;i<7;i++){
+    const rig=getRig(i,i===0);
+    for(let stride of [0,1]){
+      const posed=pose(rig,1.3,stride,stride);
+      assert(posed.data.every(Number.isFinite));
+      let low=Infinity,top=-Infinity;
+      for(let j=1;j<posed.data.length;j+=12){low=min(low,posed.data[j]);top=max(top,posed.data[j])}
+      assert(low>=0&&low<.06&&top>1.45&&top<1.95);
+    }
+  }
+  for(let model=0;model<3;model++)assert(automobile(model,0).data.every(Number.isFinite));
+`);
+assert(!/iframe|splitLink|split\.js/.test(fs.readFileSync('index.html','utf8')));
+assert(!/iframe/.test(fs.readFileSync('duo.html','utf8')));
+console.log('Touch, steering, single view and animation checks passed.');
