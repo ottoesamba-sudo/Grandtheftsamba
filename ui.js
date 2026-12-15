@@ -114,10 +114,12 @@ function onlinePage(){
   if(n.state==='off')return card('Spela med en vän',para('Skapa ett privat rum för två eller skriv in din väns rumskod.')+
     btn('Skapa rum','host','primary wide')+'<input autocomplete="off" placeholder="Rumskod" aria-label="Rumskod" id="code" maxlength="8">'+btn('Anslut','join','wide')+
     (n.error?para(n.error):''))+
-    (window.RTCPeerConnection?btn('Samma wifi · utan rumskod','local','wide'):'')+para('Ansluter via PeerJS och WebRTC. Dela bara koden med en vän du känner. Direktanslutning kan visa din IP-adress för den andra spelaren.');
-  let html=n.state==='waiting'?card('Väntar på en vän','<h2 class="code">'+n.code+'</h2>'+btn('Kopiera kod','copy','primary wide')+para('Din vän öppnar Vänner och anger koden. Du kan köra under tiden.')):
+    (window.RTCPeerConnection?btn('Samma wifi · utan rumskod','local','wide'):'')+
+    (window.BroadcastChannel?btn('Två fönster på en enhet','windows','wide'):'')+
+    para('Rumskoder för internet använder PeerJS och WebRTC. Dela bara koden med en vän du känner. Direktanslutning kan visa din IP-adress för den andra spelaren.');
+  let html=n.state==='waiting'?card('Väntar på en vän','<h2 class="code">'+n.code+'</h2>'+btn('Kopiera kod','copy','primary wide')+para(n.code.startsWith('L-')?'Öppna spelet i ett andra fönster i samma webbläsare och ange koden i Vänner. Bara värdens framsteg sparas.':'Din vän öppnar Vänner och anger koden. Du kan köra under tiden.')):
     n.state==='joining'?card('Ansluter…',para('Letar efter rummet.')):
-    card('Två spelare anslutna',para('Orange prick visar din vän. Dela nya inlägg i Onda eller kör Strandduellen.')+
+    card('Två spelare anslutna',(n.code.startsWith('L-')?para('Lokalt rum · endast värden sparar framsteg. Ladda om gästens fönster för att återgå till vanligt spel.'):'')+para('Orange prick visar din vän. Dela nya inlägg i Onda eller kör Strandduellen.')+
       btn('Hitta min vän','locate')+(duel?btn('Avbryt lopp','endrace'):n.requested?para('Väntar på svar…'):n.host?btn('Bjud in till lopp','invite','primary'):n.incoming?btn('Acceptera lopp','accept','primary'):para('Värden kan bjuda in till lopp.'))+
       para('Ett lopp avbryter ditt nuvarande uppdrag.'));
   return html+btn('Lämna rummet','leave','wide');
@@ -277,6 +279,7 @@ $('inside').onclick=async e=>{
     case 'music':save.radio=i;if(i)save.sound=true;break;
     case 'local':case 'ticketCopy':case 'ticketCreate':case 'ticketJoin':case 'ticketAnswer':
       return localRoom(op,$('ticket')?.value);
+    case 'windows':return windowRoom();
     case 'host':return network.connect();
     case 'join':{let code=$('code').value.toUpperCase().trim();return code?network.connect(code):notify('Ange en rumskod')}
     case 'copy':try{await navigator.clipboard.writeText(network.code);notify('Kod kopierad')}catch{notify('Rumskod · '+network.code)}return;

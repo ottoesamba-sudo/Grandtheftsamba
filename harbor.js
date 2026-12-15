@@ -19,10 +19,10 @@ const landingSpots=[
 ];
 locations.push(...landingSpots.slice(3,5),...landingSpots.slice(6,7),...landingSpots.slice(8));
 const moorings=[],residents=[
-  ['Lia','Fotograf','Den rosa villan är finast i kvällsljus. Jag behöver en bild från fyren.',253,34,3],
+  ['Lia','Fotograf','Den rosa villan är finast i kvällsljus. Jag behöver en bild från fyren.',255,35,3],
   ['Nico','Fartälskare','Vela S står ofta på motorarenan i väster. Vill du testa ett varv?',-356,46,6],
   ['Lua','DJ','Jag spelar på Bossa. Kom in och dansa när solen har gått ner!',35,268,2],
-  ['João','Sjöman','Det blå vattnet börjar vid bryggan. Jag har ett bud till marinan.',315,105,4],
+  ['João','Sjöman','Det blå vattnet börjar vid bryggan. Jag har ett bud till marinan.',312,105,4],
   ['Isa','Pilot','Fortsätt rakt fram på banan när du gasar. Jag spanar alltid efter fyren.',-421,-275,5],
   ['Teo','Mekaniker','Jag fixar motorer och grepp här på Oficina. Kom in och välj vilken bil du vill trimma.',-20,269,1]
 ].map(([name,job,line,x,z,style])=>({name,job,line,x,z,style}));
@@ -63,12 +63,48 @@ function buildWaterfront(bake){
     box(0,1.27,3.56,8.2,.11,1.5,light);
     box(0,2.89,6.68,6.4,1.6,.08,color,5);
     sign(m,x,2.89,z+6.6,6,.71,PI,13+v.i);
+    if(type==='bank'){
+      for(const s of [-1,1]){
+        for(const dx of [2.57,8.12]){
+          const X=x+s*dx;
+          m.rod([X,.13,z-8],[X,4.2,z-8],.31,.24,0xffefcb,10);
+          m.box(X,3.88,z-8,.87,.29,.88,0xeccba1);
+          m.box(X,.19,z-8,.85,.39,.86,0xeccba1);
+          barriers.push({x:X,z:z-8,w:.33,d:.33});
+        }
+        box(s*2.35,1.62,3.38,1.04,.57,.18,0x123644);
+        box(s*2.35,1.62,3.27,.83,.4,.03,0x73c8be,5);
+        box(s*2.35,1.41,3.41,.11,.32,.11,0x16293d);
+      }
+      box(0,4.95,-7.7,19,.35,2.82,0xfae7ca);
+      box(0,5.25,-7.7,17,.32,2.7,0xccb187);
+      m.tri([x-8,5.41,z-9],[x+8,5.41,z-9],[x,7.12,z-9],0xffe6c6);
+    }
+    if(type==='food'||type==='juice'){
+      for(let k=-13;k<=13;k++){
+        const X=x+k*.66,c=k%2?color:0xffeec4;
+        m.quad([X-.33,3.61,z-7.35],[X-.33,3.16,z-9.15],[X+.33,3.16,z-9.15],[X+.33,3.61,z-7.35],c);
+        box(k*.66,3.03,-9.15,.66,.28,.09,c);
+      }
+      for(let j=-4;j<=4;j++){
+        box(j*.73,1.43,3.41,.68,.22,.85,0xba7a44);
+        for(let k=0;k<3;k++)m.oval(x+j*.73+(k-1)*.19,1.62,z+3.3,.118,.123,.117,[0xff7443,0x82c153,0xffbf45][(j+4)%3],0,5);
+      }
+    }
+    if(type==='garage'){
+      for(let s of [-1,1])for(let n=0;n<3;n++)m.rod([x+4.8*s,.14+n*.47,z+2],[x+4.8*s,.58+n*.47,z+2],.63,.63,0x171b26,12);
+      for(let s of [-1,1])barriers.push({x:x+4.8*s,z:z+2,w:.62,d:.62});
+    }
     if(type==='gem')for(let j=-3;j<=3;j++){
       const X=x+j;
       m.rod([X,1.32,z+3.46],[X,1.57,z+3.46],.035,.24,paints[(j+5)%8],6,5);
       m.rod([X,1.57,z+3.46],[X,1.71,z+3.46],.24,.146,0x94edff,6,5);
     }
     if(night){
+      for(const s of [-1,1])for(let i=0;i<5;i++){
+        box(s*(3+i*1.11),2.26,-7.23,.09,2.55-.21*i,.06,i%2?0x59ddff:0xff57ce,5);
+        box(s*(3+i*1.11),4.52,0,.066,.09,12,i%2?0x59ddff:0xff57ce,5);
+      }
       m.oval(x,3.87,z,.71,.71,.71,0xff72cf,4,12);
       for(let i=-4;i<=4;i++)for(let j=-4;j<=1;j++)
         m.plane(x+i*1.12,.105,z+j*1.12,1,1,paints[(i*3+j+24)%8],5);

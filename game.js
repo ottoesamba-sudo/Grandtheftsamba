@@ -103,8 +103,15 @@ function swimPose(mesh,cycle){
   }
 }
 function drawCitizen(o,list,style,step){
-  if(!nearPeople.has(style))nearPeople.set(style,pose(getRig(style,true),0,0).upload(gl));
-  list.push([nearPeople.get(style),o.x,.1,o.z,atan2(avatar.x-o.x,o.z-avatar.z)]);
+  const key=style+(step?10:0);
+  let mesh=nearPeople.get(key);
+  if(!mesh){mesh=new Mesh();nearPeople.set(key,mesh)}
+  const frame=step?floor(playTime*20):0;
+  if(mesh.gait!==frame){
+    mesh.gait=frame;
+    pose(getRig(style,true),frame*.49,step,0,0,mesh).upload(gl,!!step);
+  }
+  list.push([mesh,o.x,.1,o.z,step?o.a:atan2(avatar.x-o.x,o.z-avatar.z)]);
 }
 function drawActors(c=getView()){
   const list=[],p=avatar;
@@ -126,10 +133,12 @@ function drawActors(c=getView()){
     list.push([bodyFor(o,false,full),o.x,groundLevel(o),o.z,o.a,playTime*(o.v||0)]);
   }
   for(const o of crowd)if(!o.dead&&dist(p,o)<(gl?(high?66:49):38)&&inView(c,o.x,o.z,1,2)){
-    if(dist(p,o)<5&&gl)drawCitizen(o,list,1+o.style,0);
+    if(dist(p,o)<5&&gl)drawCitizen(o,list,1+o.style,dialogue===o&&app==='talk'?0:1);
     else list.push([pedestrian(1+o.style,floor((playTime*o.v*5.95+o.x+400)%10)),o.x,.1,o.z,o.a]);
   }
   for(const o of residents)if(dist(p,o)<42&&inView(c,o.x,o.z,1,2))drawCitizen(o,list,o.style,0);
+  for(const v of venues)if(v.type!=='house'&&dist(v,p)<28&&inView(c,v.x,v.z+4.78,1,2))
+    drawCitizen({x:v.x,z:v.z+4.78},list,1+v.i%6,0);
   if(!downUntil||!burst)renderPlayer(p);
   if(friend&&dist(p,friend)<reach&&inView(c,friend.x,friend.z,6,friend.y+3))renderPlayer(friend,3);
   drawCityLife(list,c);drawWildlife(list);effects();

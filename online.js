@@ -32,6 +32,7 @@ const network={
   },
   async connect(code=''){
     if(this.state!=='off')return;
+    if(/^L-[A-HJ-NP-Z2-9]{6}$/.test(code))return windowRoom(code);
     if(code&&!/^[A-HJ-NP-Z2-9]{8}$/.test(code)){
       this.error='Koden ska ha åtta tecken.';this.redraw();return;
     }
@@ -176,7 +177,9 @@ async function localRoom(op,input=''){
   const fail=()=>{if(valid())n.leave('Ingen direktkontakt. Kontrollera ert wifi.')};
   try{
     if(op==='ticketAnswer'&&n.state==='offer'){
-      n.state='prepare';n.redraw();await n.peer.pc.setRemoteDescription(remote);return;
+      n.state='prepare';n.redraw();
+      clearTimeout(n.waiting);n.waiting=setTimeout(fail,23000);
+      await n.peer.pc.setRemoteDescription(remote);return;
     }
     if(n.state!=='local'||!['ticketCreate','ticketJoin'].includes(op))return;
     n.host=op==='ticketCreate';n.state='prepare';n.redraw();
@@ -210,4 +213,36 @@ async function localRoom(op,input=''){
     n.ticket='AZUL-'+(n.host?'A':'B')+'-'+btoa(pc.localDescription.sdp);
     n.state=n.host?'offer':'answer';n.redraw();
   }catch{fail()}
+}
+
+// Two windows in the same browser profile. No remote signalling involved.
+// The guest must never overwrite the host's local save.
+function windowRoom(code=''){
+  const n=network;
+  if(n.state!=='off')return;
+  if(!window.BroadcastChannel)return notify('Webbläsaren stöder inte lokala rum');
+  n.error='';n.host=!code;n.code=code||'L-'+uid().slice(0,6);
+  const token=++n.seq,self=uid();
+  let other,channel;
+  try{channel=new BroadcastChannel('samba-v3-'+n.code)}
+  catch{return n.leave('Det gick inte att skapa ett lokalt rum')}
+  const send=(kind,data)=>channel.postMessage({kind,data,self,to:other});
+  n.peer={destroy(){if(other)send('bye');channel.close()}};
+  n.state=n.host?'waiting':'joining';
+  channel.onmessage=({data:m})=>{
+    if(token!==n.seq||!m||m.self===self||m.to&&m.to!==self||other&&other!==m.self)return;
+    const host=n.host&&m.kind==='hello',guest=!n.host&&m.kind==='welcome'&&m.to===self;
+    if((host||guest)&&!other){
+      other=m.self;
+      if(host)send('welcome');else localGuest=true;
+      n.link={open:true,send:data=>send('packet',data)};
+      n.connected();
+    }else if(other&&m.kind==='bye')n.leave('Din vän lämnade rummet');
+    else if(other&&m.kind==='packet')n.receive(m.data);
+  };
+  if(code){
+    n.waiting=setTimeout(()=>{if(n.seq===token)n.leave('Inget ledigt rum i samma webbläsare')},5000);
+    send('hello');
+  }
+  n.redraw();
 }

@@ -52,7 +52,9 @@ Det är en tidig version för två vänner. Den som har koden kan ansluta till e
 
 Alternativet **Samma wifi** använder en direkt WebRTC-anslutning utan rumstjänst. Värden kopierar en tillfällig inbjudan och gästen kopierar tillbaka en svarstext. Skicka endast texterna privat till varandra. Värden klistrar in svaret och ansluter. Vissa wifi-nät hindrar enheter från att kontakta varandra.
 
-Spelarna har varsin skärm. Position, fordon, trafiklägen, dygnstid, vänskapslopp och nya inlägg delas. Kollisioner med den andras fordon beräknas lokalt och kan påverkas av fördröjning. Uppdrag, parkerade bilar, polis, plånbok och framsteg är individuella. Spelet fortsätter bakom mobilen i onlineläget. Det finns ingen permanent server eller central kontroll av vinnaren i lopp.
+**Två fönster på en enhet** fungerar i samma webbläsarprofil. Ange koden som börjar på L- i det andra fönstret. Låt båda fönstren vara synliga. Bara värdens framsteg sparas. Ladda om gästens fönster efteråt för att spela vidare på egen hand.
+
+Spelarna har varsin vy. Position, fordon, trafiklägen, dygnstid, vänskapslopp och nya inlägg delas. Kollisioner med den andras fordon beräknas lokalt och kan påverkas av fördröjning. Uppdrag, parkerade bilar, polis, plånbok och framsteg är individuella. Spelet fortsätter bakom mobilen i onlineläget. Det finns ingen permanent server eller central kontroll av vinnaren i lopp.
 
 ### Sparning och teknik
 

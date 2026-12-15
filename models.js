@@ -643,6 +643,33 @@ function westSide(bake){
       b.box(x-25,28,z,54,1.34,1.69,0xffb120);
       b.box(x-28,30,z,6,4,4,0x176188,2);
       b.rod([x-48,28,z],[x-48,13,z],.086,.096,0x263346);
+    }else if(iz===2){
+      // Low courtyard houses on the avenue behind the two open waterfront villas.
+      b.plane(x,.108,z,56,56,0x67935d,7);
+      b.plane(x,.12,z,6,56,0xe3c8a9,10);
+      b.plane(x,.119,z,56,6,0xe3c8a9,10);
+      for(const i of [-1,1])for(const j of [-1,1]){
+        const X=x+14*i,Z=z+14*j,col=i===j?0xeed6aa:0xe6a684;
+        b.plane(X,.125,Z+10*j,17,7,0xdec7a6,10);
+        b.box(X,1.93,Z,17,3.7,12,col);
+        b.box(X,3.86,Z,18,.27,13,0xfff0d7);
+        b.box(X+2*i,5.51,Z-j,12,3.2,9,0xffdfbc);
+        b.box(X+2*i,7.19,Z-j,13,.44,10,0x7d423a);
+        b.box(X+2*i,7.65,Z-j,10,.5,7,0xad6546);
+        for(let l of [-1,1]){
+          b.box(X+4*l,2,Z+j*6.05,4.2,2.1,.15,0x285065,2);
+          b.box(X+2*i+3*l,5.54,Z+j*3.54,4.53,2.54,.12,0x285065,2);
+          b.box(X+2*i+3*l,4.42,Z+j*5.48,5.94,.95,.09,0x24384a,3);
+          b.box(X+2*i+3*l,4.92,Z+j*5.48,5.94,.07,.17,0xfef1de);
+          b.box(X+l*7.95,1.9,Z+j*6.16,.33,3.8,.33,0xffefd7);
+          b.box(X+l*1.41,2.28,Z+j*6.12,.12,.58,.17,0xfeb263,9);
+        }
+        b.box(X,1.49,Z+6.04*j,1.88,2.77,.17,0x744536);
+        b.plane(X,.14,Z+11.24*j,3,9.5,0xf3ddbf,10);
+        b.box(X-5*i,.49,Z+10*j,5,.75,1,0x386642);
+        blocks.push({x:X,z:Z,w:8.5,d:6.25,h:8});
+        barriers.push({x:X-5*i,z:Z+10*j,w:2.5,d:.5});
+      }
     }else if(ix===-5&&iz===-2){
       b.rod([x,.07,z],[x,7,z],22,19,0x193442,24,2);
       b.oval(x,7,z,18,14,18,0xa7c8e8,4,24);

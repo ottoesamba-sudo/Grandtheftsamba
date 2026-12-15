@@ -24,7 +24,7 @@ const locations=[['Stranden',241,40],['Pariserhjulet',258,-160],['Fyren',180,-25
 locations.push(['Motorarenan',-360,40],['Observatoriet',-360,-160],['Västhamnen',-480,160],['Västra kajen',-480,-80]);
 function district({x,z}){
   if(z< -263&&x< -102)return 'Aeroporto';
-  if(z>253&&x< -275)return 'Vila Mar';
+  if(z>253&&x< -275||z>161&&x> -400&&x< -240)return 'Vila Mar';
   if(x< -395&&z< -70)return 'Bairro Alto';
   if(x<-249)return z>=80?'Porto Oeste':z< -80?'Mirante':'Nova Costa';
   return z<-246?'Farol':x>249?'Praia Azul':z>=200?'Marina':x>=199?'Costa do Sol':x<-117?'Vila Velha':z<-120?'Norte':'Centro';
@@ -82,8 +82,9 @@ save.colors=catalog.map((_,i)=>save.colors[i]??[0,1,2,5,2,1,1,0][i]);
 save.condition=catalog.map((_,i)=>clamp(save.condition?.[i]??100,0,100));
 save.hp=Number.isInteger(save.hp)?clamp(save.hp,1,100):100;
 save.kits=Number.isInteger(save.kits)?clamp(save.kits,0,kitLimit):0;
-let storageWarning=false;
+let localGuest=false,storageWarning=false;
 function persist(){
+  if(localGuest)return;
   try{localStorage.setItem(saveKey,JSON.stringify(save))}
   catch{if(!storageWarning){storageWarning=true;notify('Kunde inte spara på enheten')}}
 }
@@ -130,6 +131,7 @@ function blocked(x,z,r){
 function nearVehicle(){
   let best=6.4,v=null;
   for(let o of parked){let d=dist(o,avatar);if(d<best){best=d;v=o}}
+  if(v&&v.model>=3&&best<=6.1)return v;
   for(let o of traffic){
     if(o.hiddenByHost||o.gone>playTime)continue;
     let d=dist(o,avatar);if(d<best){best=d;v=o}

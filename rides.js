@@ -143,7 +143,7 @@ function travel(i){
   // Do not reappear inside a car left at the arrival point.
   const occupied=(x,z)=>[parked,traffic,patrols,friend?.model>=0?[friend]:[]].some(group=>
     group.some(o=>!(o.hiddenByHost||o.gone>playTime)&&vehicleContact(x,z,.35,o)));
-  if(occupied(x,z)){
+  if(occupied(x,z)||walkingObstacle(x,z,Infinity,Infinity)){
     outer:for(let r=1;r<=7;r++)for(let n=0;n<12;n++){
       const a=n*PI/6,u=X+r*cos(a),v=Z+r*sin(a);
       if(!blocked(u,v,.34)&&!occupied(u,v)&&onLand({x:u,z:v})&&!walkingObstacle(u,v,Infinity,Infinity)){

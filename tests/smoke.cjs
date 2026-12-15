@@ -13,7 +13,7 @@ const gl=new Proxy({}, {get(o,name){
  }
 }});
 const ref=id=>nodes[id]??=( {id,value:'',dataset:{},style:{},firstElementChild:{style:{}},classList:{add(){},remove(){},toggle(){}},addEventListener(){},append(){},replaceChildren(){},getContext:()=>gl,toDataURL:()=>'data:image/jpeg;base64,aa',getBoundingClientRect:()=>({width:200,height:200,top:0,left:0})});
-const ctx=vm.createContext({document:{getElementById:ref,querySelectorAll:()=>[],createElement:()=>ref('tmp'),body:ref('body'),addEventListener(){}},localStorage:{getItem:k=>local[k],setItem:(k,v)=>local[k]=v},navigator:{maxTouchPoints:3},devicePixelRatio:2,innerWidth:1024,innerHeight:768,matchMedia:()=>({matches:true}),crypto,atob,btoa,console,performance,setTimeout,clearTimeout,addEventListener(){},requestAnimationFrame:f=>loop=f,assert});
+const ctx=vm.createContext({document:{getElementById:ref,querySelectorAll:()=>[],createElement:()=>ref('tmp'),body:ref('body'),addEventListener(){}},localStorage:{getItem:k=>local[k],setItem:(k,v)=>local[k]=v},navigator:{maxTouchPoints:3},devicePixelRatio:2,innerWidth:1024,innerHeight:768,matchMedia:()=>({matches:true}),crypto,atob,btoa,BroadcastChannel,console,performance,setTimeout,clearTimeout,addEventListener(){},requestAnimationFrame:f=>loop=f,assert});
 ctx.window=ctx;
 for(let file of ['engine.js','software.js','models.js','world.js','harbor.js','rides.js','citylife.js','menu.js','online.js','ui.js','game.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx,{filename:file});
 let doIt=code=>vm.runInContext(code,ctx);
@@ -234,3 +234,29 @@ play(`
   assert.equal(decodeTicket('AZUL-A-'+btoa(description),'A').sdp,description);
   console.log('Clock, pursuits, entry, death, structures, swim, cash, heists and controls OK');
 `);
+
+// Real BroadcastChannel connection with a host and a separate guest context.
+async function windowTest(){
+  async function until(fn){
+    const limit=performance.now()+2400;
+    while(!fn()){
+      assert(performance.now()<limit,'Local room timed out');
+      await new Promise(resolve=>setTimeout(resolve,10));
+    }
+  }
+  try{
+    a("network.leave();phone('online');windowRoom()");
+    const code=a('network.code');
+    assert.match(code,/^L-[A-Z2-9]{6}$/);
+    b("phone('online');network.connect('"+code+"')");
+    await until(()=>a('!!friend')&&b('!!friend'));
+    a("assert(network.host);assert.equal(network.state,'live');network.requested=true;network.send({t:'race'})");
+    await until(()=>b("network.incoming"));
+    b("assert(localGuest);network.requested=true;network.send({t:'accept'})");
+    await until(()=>a('!!duel')&&b('!!duel'));
+    b('network.leave()');
+    await until(()=>a("network.state==='off'"));
+    console.log('Two-window invitation, data exchange, race and leave passed.');
+  }finally{a('network.leave()');b('network.leave()')}
+}
+windowTest().catch(e=>{console.error(e);process.exitCode=1});
