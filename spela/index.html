@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#122630">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<base href="../">
+<title>Spela Samba — Costa Azul</title>
+<link rel="icon" type="image/svg+xml" href="./sun.svg">
+<link rel="stylesheet" href="./style.css?v=5">
+</head>
+<body>
+<canvas id="sea" aria-label="Spelvärlden Costa Azul"></canvas>
+<section id="splash" hidden>
+  <div id="brand"><img src="./sun.svg" alt="" width="34">COSTA AZUL <i></i> BRASIL</div>
+  <div id="intro">
+    <h1>SAMBA</h1>
+    <div id="subtitle">COSTA AZUL</div>
+    <p id="continue">Utforska kusten. Kör för ditt kvarter.</p>
+    <div class="startrow"><button id="play" class="primary" disabled>Startar…</button><button id="multi" disabled>Spela med en vän</button></div>
+  </div>
+  <div id="sfoot"><span>01 &nbsp; / &nbsp; AVENIDA DO SOL</span><button id="help">Så spelar du</button></div>
+</section>
+<div id="hud" hidden>
+  <div id="nav">
+    <button id="mapKey" aria-label="Öppna karta"><canvas id="radar" width="300" height="300"></canvas><span>N</span></button>
+    <button id="mission"><small id="district"></small><b id="task"></b><span id="hint"></span></button>
+  </div>
+  <div id="right">
+    <div id="money"><b id="cash"></b><small id="clock"></small></div>
+    <button id="device" aria-label="Öppna mobilen" data-icon="phone"></button>
+    <button id="pause" aria-label="Pausa" data-icon="pause"></button>
+  </div>
+  <div id="vitals">
+    <div id="health"><span data-icon="heart"></span><b id="hp">100</b><i><i id="hpBar"></i></i></div>
+    <button id="kit" aria-label="Medkits" title="Medkits (H)"><span data-icon="kit"></span><b id="kitCount">0</b></button>
+  </div>
+  <button id="shop" hidden><span data-icon="kit"></span>Butik</button>
+  <button id="pulse" hidden aria-label="Arkadskott" title="Arkadskott (F)" data-icon="spark"></button>
+  <div id="marker"></div><div id="ally"></div>
+  <div id="dash"><b id="speed">0</b> <span id="unit">KM/H</span><div id="rpm"><div></div></div></div>
+  <div id="touch">
+    <div id="joystick"><div id="nub"></div></div>
+    <button id="enter" class="glass" data-icon="door" aria-label="Gå ur"></button>
+    <button id="hand" class="glass" aria-label="Handbroms" data-icon="drift"></button>
+    <button id="brake" class="glass" aria-label="Bromsa eller backa" data-icon="brake"></button>
+    <button id="gas" class="glass" aria-label="Gasa" data-icon="gas"></button>
+  </div>
+  <div id="keys"></div>
+</div>
+<div id="photo" hidden><span>ONDA &nbsp; / &nbsp; FOTO</span><button aria-label="Ta foto" id="snap"></button><button id="cancelPhoto">Avbryt</button></div>
+<section id="overlay" hidden>
+  <article id="phone">
+    <header><span id="phTime"></span><span id="signal"></span></header>
+    <div id="ptop"><button id="home" data-icon="back" aria-label="Tillbaka"></button><strong id="ptitle"></strong><button id="close" data-icon="x" aria-label="Stäng"></button></div>
+    <main id="inside"></main><footer><button id="bar" aria-label="Hemskärm"></button></footer>
+  </article>
+</section>
+<div id="toast" role="status" hidden></div>
+<div id="fail" hidden></div>
+<script>
+window.addEventListener('error',function(e){
+  if(e.message){let el=document.getElementById('fail');el.hidden=false;el.textContent='Det gick inte att köra spelet. '+e.message;}
+});
+</script>
+<script src="./software.js?v=5"></script>
+<script src="./engine.js?v=5"></script>
+<script src="./models.js?v=5"></script>
+<script src="./world.js?v=5"></script>
+<script src="./online.js?v=5"></script>
+<script src="./ui.js?v=5"></script>
+<script src="./game.js?v=5"></script>
+<script>
+  // Start without a menu click. Touch browsers may need a gesture for audio.
+  start();
+  for (const event of ['pointerdown','touchend','keydown']) {
+    window.addEventListener(event,enableAudio,{once:true,capture:true});
+  }
+</script>
+</body>
+</html>
