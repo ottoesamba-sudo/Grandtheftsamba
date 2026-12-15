@@ -174,7 +174,7 @@ function softwareRenderer(canvas){
 function cpuPipeline(canvas){
   if(typeof Worker==='undefined'||typeof ImageData==='undefined')return softwareRenderer(canvas);
   let worker;
-  try{worker=new Worker('./raster-worker.js?v=8')}catch{return softwareRenderer(canvas)}
+  try{worker=new Worker('./raster-worker.js?v=9')}catch{return softwareRenderer(canvas)}
   const ctx=canvas.getContext('2d',{alpha:false}),ids=new WeakMap();
   let next=1,busy=false,fallback=null;
   const gpu={gl:null,render,ms:0,waiting:()=>busy};

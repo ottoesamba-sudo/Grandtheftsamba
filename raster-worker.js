@@ -1,6 +1,6 @@
 // The fallback rasterizer has its own queue. One outstanding frame keeps
 // slow software rendering from starving input or building a latency backlog.
-importScripts('./engine.js?v=8','./software.js?v=8');
+importScripts('./engine.js?v=9','./software.js?v=9');
 const meshes=new Map();
 const targetCanvas={width:0,height:0,getContext(){
   return {

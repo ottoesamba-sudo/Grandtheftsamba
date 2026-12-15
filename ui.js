@@ -174,6 +174,7 @@ function kitAction(){
 function phone(page){
   if(downUntil&&page)return;
   if(app==='feed'&&$('caption'))draft=$('caption').value;
+  if(waterRun&&network.state!=='live'&&!page)waterRun.stamp=performance.now();
   app=page;resetInput();$('overlay').hidden=!app;
   paused=app==='pause';
   $('hud').hidden=!!app||!started||photoMode;

@@ -309,7 +309,7 @@ function updateTraffic(dt){
     if(abs(c.z)>239)c.a=c.z>0?0:PI;
   }
 }
-function step(dt){
+function step(dt,waterDt=dt){
   let p=avatar;
   playTime+=dt;
   if(downUntil){
@@ -379,7 +379,8 @@ function step(dt){
   if(lookTimeout<0)camPitch*=exp(-dt*4);
   moveBody(p,dx,dz,dt);
   if(downUntil)return;
-  tickWater(dt);cityStep(dt);if(downUntil)return;
+  if(toyOut)tickWater(waterDt);
+  cityStep(dt);if(downUntil)return;
   tokens.forEach((v,i)=>{
     if(!save.found.includes(i)&&dist(v,p)<3.35){
       save.found.push(i);transact(90,'Solmärke');persist();tone(990,.26);

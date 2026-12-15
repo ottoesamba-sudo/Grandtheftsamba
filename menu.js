@@ -13,12 +13,20 @@ function toggleWater(){
     if(v.until>playTime){stowToy();return notify('Nästa kupp här om '+Math.ceil(v.until-playTime)+' s')}
     if(job?.route.heist&&job.stage===0&&job.route.place!==v)
       return notify('Gå till '+job.route.place.name+' för den valda kuppen');
-    waterRun={place:v,time:10,amount:payout(v),mission:job?.route.place===v&&job.stage===0?job:null};
+    waterRun={place:v,time:10,stamp:performance.now(),amount:payout(v),mission:job?.route.place===v&&job.stage===0?job:null};
     danceUntil=0;toyOut=true;phone('');tone(596,.15);
   }else{
     toyOut=!toyOut;tone(toyOut?690:370,.1);
     if(toyOut)notify('Vattenpistol · tryck igen inne i en butik');
   }
+}
+// The physics clock caps long frames. The event clock counts all foreground
+// time, without counting time paused in the phone or spent in another tab.
+function syncWaterClock(now){
+  if(!waterRun)return;
+  const elapsed=max(0,now-waterRun.stamp);
+  waterRun.stamp=now;
+  tickWater(elapsed/1000);
 }
 function tickWater(dt){
   if(!toyOut)return;

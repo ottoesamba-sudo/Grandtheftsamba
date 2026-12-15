@@ -432,7 +432,7 @@ canvas.addEventListener('webglcontextrestored',()=>location.reload());
 document.addEventListener('contextmenu',e=>{if(!e.target.matches('textarea,input'))e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){resetInput();persist();sound()}
-  else{lastTime=performance.now();if(started)enableAudio()}
+  else{lastTime=performance.now();if(waterRun)waterRun.stamp=lastTime;if(started)enableAudio()}
 });
 let lastWatch=0,idleKey='',lastTime=performance.now(),lag=0,renderTime=0,qualityTime=lastTime;
 function frame(now){
@@ -446,7 +446,8 @@ function frame(now){
   lastTime=now;
   if(playing){
     lag+=dt;
-    while(lag>=1/120){step(1/120);lag-=1/120}
+    while(lag>=1/120){step(1/120,0);lag-=1/120}
+    if(waterRun)syncWaterClock(performance.now());
     network.tick(dt,now);
   }
   if(app&&now-lastWatch>250){lastWatch=now;tickClock()}

@@ -265,7 +265,7 @@ async function windowTest(){
     console.log('Two-window invitation, data exchange, race and leave passed.');
   }finally{a('network.leave()');b('network.leave()')}
 }
-windowTest().catch(e=>{console.error(e);process.exitCode=1});
+
 
 // Full simulation with a persistent fleet, including all six alert levels.
 play(`
@@ -326,5 +326,23 @@ play(`
     const next=car.path[(i+1)%car.path.length];
     assert(onRoad(p)&&onRoad(point((p.x+next.x)/2,(p.z+next.z)/2)));
   }
+  // A slow frame only simulates 180 ms of motion but the timer still
+  // represents 10 seconds of foreground play, with a single payout.
+  const testShop=venues[2];testShop.until=0;
+  Object.assign(avatar,{x:testShop.x,z:testShop.z,model:-1,v:0});
+  const funds=save.cash;
+  toggleWater();const clockStart=waterRun.stamp;
+  for(let i=1;i<=19;i++){
+    for(let k=0;k<21;k++)step(1/120,0);
+    syncWaterClock(clockStart+500*i);
+  }
+  assert(waterRun);assert.equal(save.cash,funds);
+  syncWaterClock(clockStart+9999);assert.equal(save.cash,funds);
+  syncWaterClock(clockStart+10000);assert.equal(save.cash,funds+135);
+  syncWaterClock(clockStart+10500);assert.equal(save.cash,funds+135);
+  console.log('Slow frames still pay exactly once after 10 seconds.');
   console.log('Six stars, patrol continuity, officers on foot, street loops and GPS passed.');
 `);
+
+// Run after synchronous physics tests so channel messages can be delivered.
+windowTest().catch(e=>{console.error(e);process.exitCode=1});
