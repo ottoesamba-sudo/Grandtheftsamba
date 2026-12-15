@@ -1,1 +1,48 @@
 # Grandtheftsamba
+
+## Samba — Costa Azul
+
+Ett eget, webbaserat 3D-spel på en fiktiv kustö. Spela i liggande läge på en iPad med WebGL 2 eller på dator.
+
+**[Öppna spelet på GitHub Pages](https://ottoesamba-sudo.github.io/Grandtheftsamba/)**
+
+### Kom igång
+
+Välj **Spela**. Följ portarna längs strandvägen, tjäna spelvalutan S och lås upp en terrängbil eller tävlingsbil. Tryck på ett uppdrag för att välja ett annat eller avbryta och utforska ön. De tolv gula solmärkena ger extra S.
+
+| Funktion | Pekskärm | Tangentbord |
+| --- | --- | --- |
+| Kör eller gå | Vänster styrspak och höger gaspedal | WASD eller piltangenter |
+| Bromsa och backa | Håll in den breda pedalen | S |
+| Handbroms eller hopp | Knappen ovanför bromsen | Mellanslag |
+| Kliv i och ur en bil | Stanna och tryck på dörren | E |
+| Titta runt | Dra över spelvärlden | Dra med musen |
+| Mobil eller karta | Telefonen eller minikartan | P eller M |
+| Paus | Pausknappen | Esc |
+
+På stranden kan du simma. Gå fram till en parkerad bil för att låna den. Hämta din egen bil från **Garage**. Du kan välja mellan åtta lacker. Om du fastnar finns **Tillbaka till vägen** i spelmenyn. Under **Val** kan du ändra grafik, ljud, kameravstånd och tid på dygnet.
+
+### Spela tillsammans
+
+1. Välj **Spela med en vän** och **Skapa rum**. Dela koden privat med den du vill spela med.
+2. Vännen öppnar spelet, väljer **Spela med en vän**, skriver in koden och väljer **Anslut**.
+3. Öppna **Vänner** i mobilen för att hitta varandra. Värden kan bjuda in till **Strandduellen**. Vännen accepterar i samma app. Starten avbryter era aktiva uppdrag.
+4. Använd **Kamera** för att ta en bild i spelet. Skriv ett inlägg i **Onda**. Nya inlägg och gillningar i rummet delas med den andra spelaren och försvinner ur spelet när ni kopplar från.
+
+Det är en tidig version för två vänner. Den som har koden kan ansluta till ett ledigt rum. Dela inga personuppgifter. Direktanslutning med WebRTC kan visa deltagarnas IP-adresser för varandra. Ingen kamera, mikrofon eller inloggning behövs. När du väljer att ansluta hämtas [PeerJS 1.5.4](https://github.com/peers/peerjs) via jsDelivr och [PeerServer Cloud](https://peerjs.com/server/cloud) hjälper spelarna att få kontakt. Båda behöver en fungerande internetanslutning. Vissa nätverk blockerar direktanslutning. Det finns ingen egen reläserver.
+
+Spelarna delar position, trafiklägen, dygnstid, ett vänskapslopp och nya inlägg. Var och en har egna uppdrag, parkerade bilar och framsteg. Spelarna kan köra genom varandra. Menyn stoppar inte onlinespel. Ingen server kontrollerar vinnaren, så väldigt jämna lopp kan ge olika resultat vid nätverksfördröjning.
+
+### Sparning och teknik
+
+Uppklarade uppdrag, bästa tider, solmärken, pengar, bilar, inställningar och upp till 14 lokala inlägg lagras i webbläsarens localStorage. Pågående uppdrag, position och rumsinlägg följer inte med efter en omladdning. Tidigare lokala inlägg skickas aldrig till en vän.
+
+Alla modeller byggs av egen geometri i models.js. Motorn i engine.js använder WebGL 2 med områdesindelning, återanvända modeller och skuggkartor. Auto justerar upplösningen utifrån bildfrekvens. Sparläge minskar ritavståndet, slår av skuggor och begränsar bildfrekvensen till cirka 30 bilder per sekund. Grafiken är stiliserad. Prestandan beror på enhet och webbläsare.
+
+Det här är ett mindre fristående spel med åtta uppdrag, tre bilmodeller, fri körning och en mobil. Det saknar bland annat byggnadsinteriörer och en permanent delad värld.
+
+### Lokal utveckling
+
+Kör `python3 -m http.server 8080` i projektmappen och öppna [localhost](http://localhost:8080). Ingen byggprocess behövs.
+
+Kör `node tests/smoke.cjs` med Node 22 eller senare. Testet använder förenklade DOM- och grafikobjekt. Det kontrollerar bland annat uppdragssteg, fordonsbyte samt meddelanden mellan två simulerade klienter. Det testar inte webbläsarens grafikdrivrutin, internetanslutning eller verklig iPad-prestanda.
