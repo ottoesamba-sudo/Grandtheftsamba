@@ -304,6 +304,7 @@ function updateTraffic(dt){
       if(playTime-c.at<45||dist(avatar,c)<70)continue;
       c.dead=false;c.z=avatar.z<0?230:-230;
     }
+    if(slipping(c))continue;
     if(dialogue===c&&app==='talk')continue;
     c.z-=cos(c.a)*dt*c.v;
     if(abs(c.z)>239)c.a=c.z>0?0:PI;
@@ -374,12 +375,14 @@ function step(dt,waterDt=dt){
       p.a+=delta(p.a,dir)*(1-exp(-dt*29));dx=sin(dir)*p.v*dt;dz=-cos(dir)*p.v*dt;
       p.step+=dt*min(11.9,p.v*2.48);
     }
+    if(toyOut&&!waterRun)p.a=camYaw;
     p.vy-=dt*12;p.y=max(0,p.y+p.vy*dt);if(!p.y)p.vy=0;
   }
   if(lookTimeout<0)camPitch*=exp(-dt*4);
   moveBody(p,dx,dz,dt);
   if(downUntil)return;
   if(toyOut)tickWater(waterDt);
+  tickSpray(dt);
   cityStep(dt);if(downUntil)return;
   tokens.forEach((v,i)=>{
     if(!save.found.includes(i)&&dist(v,p)<3.35){

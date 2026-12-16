@@ -344,5 +344,34 @@ play(`
   console.log('Six stars, patrol continuity, officers on foot, street loops and GPS passed.');
 `);
 
+instance()(`
+  const sim=t=>{for(let k=0;k<round(t*120);k++)step(1/120)};
+  travel(landingSpots.findIndex(([s])=>s==='Strandpromenaden'));
+  toggleWater();updateWaterHud();assert(!$('spray').hidden);
+  const lia=residents[0];
+  barriers.push({x:255,z:38,w:2,d:.2});
+  spray();sim(.55);assert.equal(wanted,0);assert(!slipping(lia));barriers.pop();
+  const button=$('spray');button.setPointerCapture=()=>{};
+  const e={pointerId:5,preventDefault(){}};
+  button.onpointerdown(e);button.onpointerup(e);
+  sim(.12);assert.equal(jets.length,1);draw(playTime);
+  sim(.24);assert(slipping(lia));assert.equal(wanted,1);assert(patrols.some(o=>o.active));
+  draw(playTime);assert(fallCount>0);
+  const end=lia.rise;sim(.2);spray();sim(.4);assert.equal(lia.rise,end);
+  sim(1.7);assert(!slipping(lia));assert.equal(heat,2);
+  stowToy();updateWaterHud();assert($('spray').hidden);
+  resetAlert();Object.assign(avatar,{x:242,z:42,model:-1});
+  heat=46;dispatch();
+  const heavy=patrols.find(o=>o.heavy&&o.active),f=flyers[0];
+  assert(heavy.x>0);
+  for(let i=0;i<60*20;i++){
+    playTime+=1/60;drivePatrol(heavy,1/60);flyPatrol(f,1/60);
+  }
+  assert(dist(heavy,avatar)<12);assert(dist(f,avatar)<37&&f.y>=7);
+  resetAlert();for(let i=0;i<60*26;i++)flyPatrol(f,1/60);
+  assert.equal(f.y,0);assert(dist(f,point(f.base,-297))<.25);
+  console.log('Spray, wall, slip, recovery, dispatch, tracked arrival and landing passed.');
+`);
+
 // Run after synchronous physics tests so channel messages can be delivered.
 windowTest().catch(e=>{console.error(e);process.exitCode=1});

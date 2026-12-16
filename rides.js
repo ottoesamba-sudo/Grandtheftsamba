@@ -42,6 +42,8 @@ function moveBody(p,dx,dz,dt){
     }
     for(let i=ride?-1:0;i<=(ride?1:0);i++){
       const X=x+i*fx,Z=z+i*fz;
+      if(boat()&&((X<307.12&&X> -527.12&&abs(Z)<307.12)||
+        (X>295.88&&X<321.12&&abs(Z-104)<3.92)))return false;
       if((!ride||p.model===5||plane())&&walkingObstacle(X,Z,p.x+i*fx,p.z+i*fz))return false;
       if(blocked(X,Z,radius)||nearSolid(X,Z,radius,p.x+i*fx,p.z+i*fz))return false;
     }
@@ -97,7 +99,7 @@ function animateEntry(dt){
   }
 }
 function resetPosture(){
-  stowToy();stamina=100;exhausted=false;entry=null;drift=0;camPitch=0;lookTimeout=0;cleanDrive=0;
+  jets.length=pools.length=0;stowToy();stamina=100;exhausted=false;entry=null;drift=0;camPitch=0;lookTimeout=0;cleanDrive=0;
 }
 function loseLife(explode){
   if(downUntil||duel)return;
@@ -153,7 +155,7 @@ function travel(i){
       }
     }
   }
-  Object.assign(avatar,{x,z,y:0,vy:0,a:i>=8||Z===265?PI:0,v:0});
+  Object.assign(avatar,{x,z,y:0,vy:0,a:landingSpots[i][3]??(i>=8||Z===265?PI:0),v:0});
   camYaw=avatar.a;phone('');notify(name);
 }
 function replenishRides(){
@@ -210,9 +212,21 @@ function effects(){
     }
   }
   if(boat()&&abs(avatar.v)>2){
-    for(let s of [-1,1])for(let i=0;i<5;i++){
-      const p=rotate(s*(1.13+i*.38),2.73+i*.59,avatar.a);
-      extras.plane(avatar.x+p[0],-.48,avatar.z+p[1],.51,.7,0xaceee1,5);
+    const speed=min(1,abs(avatar.v)/22),dir=Math.sign(avatar.v);
+    for(const s of [-1,1]){
+      const foam=(i,w)=>{
+        const t=i/12;
+        const [x,z]=rotate(s*(1.04+t*(1+speed*2)+w)+avatar.steering*t*t*4,
+          dir*(.72+t*(4+6*speed)),avatar.a);
+        return [avatar.x+x,-.456+.018*sin(playTime*8+i),avatar.z+z];
+      };
+      for(let i=0;i<12;i++){
+        const w=(.28+.28*speed)*(1-i/12);
+        extras.quad(foam(i,0),foam(i,w),foam(i+1,w*.86),foam(i+1,0),i%3?0xb4f6ed:0xf8ffff,5);
+        const t=(i/12+playTime*1.6)%1,p=foam(t*6,.18*sin(i*3));
+        p[1]+=t*(1-t)*speed*1.64;
+        extras.oval(...p,.065,.044,.094,0xdfffff,5,4);
+      }
     }
   }
 }

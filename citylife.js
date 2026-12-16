@@ -120,6 +120,7 @@ function cityStep(dt){
   }
   for(let i=drivers.length-1;i>=0;i--){
     const o=drivers[i];
+    if(slipping(o)){o.at+=dt;continue}
     if(playTime-o.at>5){drivers.splice(i,1);continue}
     const x=o.x+sin(o.a)*dt*2.7,z=o.z-cos(o.a)*dt*2.7;
     if(!blocked(x,z,.3)){o.x=x;o.z=z}
@@ -134,7 +135,7 @@ function drawCityLife(list,c){
   drawPursuit(list,c);
   for(let o of falling)if(dist(avatar,o)<114&&inView(c,o.x,o.z,14,16))
     list.push([tiltObject(o),o.x,.12,o.z,0]);
-  for(let o of drivers)list.push([pedestrian(o.style,floor(playTime*9)%10),o.x,.1,o.z,o.a]);
+  for(let o of drivers)if(slipping(o))drawFall(o,list,o.style);else list.push([pedestrian(o.style,floor(playTime*9)%10),o.x,.1,o.z,o.a]);
   if(driving()&&avatar.integrity<55&&!downUntil){
     const [x,z]=rotate(.38,-1.69,avatar.a);
     for(let i=0;i<4;i++){

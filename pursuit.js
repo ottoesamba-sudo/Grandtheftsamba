@@ -12,7 +12,7 @@ for(const [x,z] of [[-485,-208],[166,-215]]){
   patrols.push({x,z,a:PI,v:0,roll:0,heavy:true,active:false,roam:0,route:[base]});
 }
 const thresholds=[0,1,5,12,25,46,78];
-const severity=[0,1,5,12,7,10,16];
+const severity=[0,1,5,12,7,10,16,2];
 let wanted=0,heat=0,remaining=0,closeTime=0,nextSiren=0,lastMinor=-2;
 function resetAlert(){
   wanted=heat=remaining=closeTime=0;lastMinor=-2;
@@ -26,9 +26,10 @@ function dispatch(){
   const count=[0,1,2,3,4,5,7][wanted];
   // Retain units already in pursuit. Additional units join from their beats.
   squad.sort((a,b)=>Number(b.active)-Number(a.active));
-  let heavy=0;
+  const tracked=patrols.filter(o=>o.heavy).sort((a,b)=>
+    Number(b.active)-Number(a.active)||dist(a,avatar)-dist(b,avatar));
   for(const o of patrols){
-    const active=o.heavy?++heavy<=wanted-4:squad.indexOf(o)<count;
+    const active=o.heavy?tracked.indexOf(o)<wanted-4:squad.indexOf(o)<count;
     if(active!==o.active){o.active=active;o.planAt=0;o.goal=null}
   }
   for(const f of flyers)f.active=wanted>=4+2*f.id;
@@ -50,26 +51,39 @@ function drivePatrol(o,dt){
   }
   if(!o.goal||playTime>=o.planAt||dist(o,o.goal)<1.9){
     const dest=o.active?nearestRoad(avatar):o.route[o.roam];
-    const path=pathTo(o,dest);
-    const center=path.slice(2).find(p=>dist(o,p)>4.4)||dest;
-    const dx=center.x-o.x,dz=center.z-o.z;
-    // Keep on the right, with a different lane for a returning patrol.
-    const lane=2.32;
-    const horizontal=abs(dx)>abs(dz);
-    o.goal=dist(o,dest)<6||!o.active&&heavy&&dist(o,dest)<10?dest:horizontal?
-      point(center.x,center.z+lane*Math.sign(dx)):point(center.x-lane*Math.sign(dz),center.z);
-    o.planAt=playTime+(o.active?.26:1.55);
-    o.stop=dest;
+    // Commit to each intersection. Recomputing the halfway street on
+    // every frame can send a slow-turning crawler back and forth.
+    if(heavy){
+      if(!o.goal||!o.routeEnd||dist(o.routeEnd,dest)>32||o.wait>1){
+        o.waypoints=pathTo(o,dest).slice(2,-2);
+        o.routeEnd=dest;
+      }
+      while(o.waypoints.length&&dist(o,o.waypoints[0])<2.1)o.waypoints.shift();
+      o.goal=o.waypoints[0]||dest;
+      o.planAt=playTime+.4;o.stop=dest;
+    }else{
+      const path=pathTo(o,dest);
+      const center=path.slice(2).find(p=>dist(o,p)>4.4)||dest;
+      const dx=center.x-o.x,dz=center.z-o.z;
+      // Keep on the right, with a different lane for a returning patrol.
+      const lane=2.32;
+      const horizontal=abs(dx)>abs(dz);
+      o.goal=dist(o,dest)<6?dest:horizontal?
+        point(center.x,center.z+lane*Math.sign(dx)):point(center.x-lane*Math.sign(dz),center.z);
+      o.planAt=playTime+(o.active?.26:1.55);
+      o.stop=dest;
+    }
   }
   const near=dist(o,o.goal),end=dist(o,o.stop);
   const a=atan2(o.goal.x-o.x,o.z-o.goal.z),bend=delta(o.a,a);
-  if(near>.55)o.a+=clamp(bend,-dt*(heavy?2.55:4.7),dt*(heavy?2.55:4.7));
-  const top=o.active?(heavy?32:32+4.5*wanted):(heavy?13:13.6);
+  if(near>.55)o.a+=clamp(bend,-dt*(heavy?3.7:4.7),dt*(heavy?3.7:4.7));
+  const top=o.active?(heavy?39:32+4.5*wanted):(heavy?13:13.6);
   let speed=min(top,8+near*2.7)*clamp((1.37-abs(bend))*1.16,0,1);
+  if(heavy)speed=min(speed,Math.sqrt(max(0,near)*55));
   if(o.active&&end<6)speed=min(speed,end*3.2);
   if(!o.active&&heavy&&end<.5)speed=0;
   if(avatar.y<2.6&&gap<(heavy?5:3.85))speed=0;
-  o.v+=clamp(speed-o.v,-dt*49,dt*(heavy?10:o.active?20:7));
+  o.v+=clamp(speed-o.v,-dt*49,dt*(heavy?15:o.active?20:7));
   let d=min(o.v*dt,near);
   if(abs(bend)>1.3||end<.35||avatar.y<2.6&&gap<(heavy?4.6:3.4))d=0;
   const x=o.x+sin(o.a)*d,z=o.z-cos(o.a)*d;
@@ -183,18 +197,30 @@ function officerStep(n,dt){
   else {n.next=0;n.path=[]}
 }
 function flyPatrol(f,dt){
-  const x=f.active?avatar.x+cos(playTime*.29+PI*f.id)*51:f.base,
-    z=f.active?avatar.z+sin(playTime*.29+PI*f.id)*51:-297;
-  const d=hypot(x-f.x,z-f.z);
-  let height=f.active?max(14+f.id*8,avatar.y+12):d>2?28:0;
-  if(!f.active&&f.y===0&&d<=2)return;
-  for(const b of blocks)if(abs(f.x-b.x)<b.w+16&&abs(f.z-b.z)<b.d+16)height=max(height,b.h+7);
-  f.y+=clamp(height-f.y,-dt*9,dt*18);
-  const speed=min(d,dt*min(67,12+d*1.2));
-  if(d>.15&&f.y>min(14,height*.7)){
-    const a=atan2(x-f.x,f.z-z);
+  const phase=playTime*.36+PI*f.id,r=32+f.id*9;
+  const x=f.active?avatar.x+cos(phase)*r:f.base;
+  const z=f.active?avatar.z+sin(phase)*r:-297;
+  const d=hypot(x-f.x,z-f.z),land=!f.active&&d<.2;
+  if(land&&!f.y)return;
+  // Sample the upcoming flight path, so a nearby roof doesn't stop
+  // horizontal movement until the aircraft is actually approaching it.
+  const dx=(x-f.x)/max(.001,d),dz=(z-f.z)/max(.001,d);
+  let height=land?0:f.active?max(9+f.id*6,avatar.y+9):19,limit=0;
+  if(!land)for(const b of blocks){
+    if(abs(f.x-b.x)>b.w+42||abs(f.z-b.z)>b.d+42)continue;
+    for(const l of [0,7,18,34]){
+      if(abs(f.x+dx*min(d,l)-b.x)>b.w+5||abs(f.z+dz*min(d,l)-b.z)>b.d+5)continue;
+      height=max(height,b.h+5);
+      if(l<=7)limit=max(limit,b.h+3);
+      break;
+    }
+  }
+  f.y+=clamp(height-f.y,-dt*13,dt*22);
+  if(!land&&f.y>=max(7,limit)){
+    const a=f.active&&d<11?atan2(avatar.x-f.x,f.z-avatar.z):atan2(dx,-dz);
     f.a+=clamp(delta(f.a,a),-dt*3.8,dt*3.8);
-    if(f.y>height-2||height<=28){f.x+=(x-f.x)/d*speed;f.z+=(z-f.z)/d*speed}
+    const step=min(d,dt*min(67,14+d*1.35));
+    f.x+=dx*step;f.z+=dz*step;
   }
   f.rotor=(f.rotor+dt*31)%tau;
 }
@@ -284,9 +310,24 @@ function drawPursuit(list,c){
     const h=f.y+1.714;
     list.push([fleet('air',coastHelicopter),f.x,h,f.z,f.a]);
     list.push([fleet('blades',rotor),f.x,h+1.95,f.z,f.rotor]);
+    const local=(x,y,z)=>{
+      const [u,v]=rotate(x,z,f.a);return [f.x+u,h+y,f.z+v];
+    };
+    for(let i=0;i<3;i++){
+      const a=f.rotor*1.83+i*tau/3;
+      const tip=r=>local(.235,1.37+r*cos(a),7.04+r*sin(a));
+      extras.rod(tip(0),tip(.85),.068,.048,black,4);
+      extras.rod(tip(.85),tip(.99),.048,.052,0xffdb52,4,5);
+    }
+    if(f.active){
+      const side=floor(playTime*5)%2?1:-1;
+      extras.oval(...local(side*1.16,.15,.86),.18,.15,.18,side>0?0x469fff:0xff314e,5,6);
+    }
     if(f.y>4&&f.active&&dist(avatar,f)<66&&onLand(avatar)&&!insidePlace()){
       const x=avatar.x+cos(playTime*1.5+f.id)*2,z=avatar.z+sin(playTime*1.5)*2;
-      circle(extras,{x,z},.165,3.72,.1,0xf5df9c);
+      const y=groundLevel({x,z})+.042;
+      circle(extras,{x,z},y,3.72,.12,0xffefb2);
+      circle(extras,{x,z},y,3.5,.04,0xfff6d5);
     }
   }
 }

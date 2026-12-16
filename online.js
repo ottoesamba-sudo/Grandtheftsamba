@@ -76,7 +76,7 @@ const network={
   sendState(){
     if(this.state!=='live'||this.link?.bufferSize>3)return;
     const {x,z,a,y,v,model,color}=avatar;
-    let packet={t:'move',x,z,a,y,v,model,color,toy:toyOut};
+    let packet={t:'move',x,z,a,y,v,model,color,toy:toyOut,splash:spraySerial};
     if(this.host){
       packet.hour=save.hour;packet.cycle=save.cycle;
       packet.cars=traffic.map(c=>[round(c.x*10),round(c.z*10),c.gone?1:0,c.way,round(c.a*100)]);
@@ -91,6 +91,15 @@ const network={
         !Number.isInteger(model)||model< -1||model>=catalog.length||!Number.isInteger(color)||color<0||color>=8)return;
       let state={x,z,a,toy:model===-1&&o.toy===true,y:clamp(y,0,110),v:clamp(v,-18,75),model,color};
       if(!friend||dist(friend,state)>14)friend={...state};
+      // Friends see the stream. Police and pedestrians belong to each local city.
+      if(Number.isSafeInteger(o.splash)){
+        if(state.toy&&friend.splash!=null&&friend.splash!==o.splash&&
+           !(friend.cool>playTime)&&dist(avatar,state)<48&&!duel){
+          jets.push({x,z,a,y:groundLevel(state)+state.y+1.32,d:0,remote:true});
+          friend.cool=playTime+.3;
+        }
+        friend.splash=o.splash;
+      }
       friend.to=state;
       if(!this.host&&Number.isFinite(o.hour)){
         save.hour=clamp(o.hour,0,23.999);if(['day','night','auto'].includes(o.cycle))save.cycle=o.cycle;

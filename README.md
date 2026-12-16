@@ -15,6 +15,7 @@ Ett fristående 3D-spel på en fiktiv kustö. Spela i liggande läge på iPad el
 | Kliv i eller ur ett fordon | Dörr- eller bilknappen när du står still | E |
 | Prata, handla eller öppna en plats | Tryck på namnet som visas | F |
 | Vattenpistol | Tryck på vattenknappen till fots | Q |
+| Spruta vatten | Håll Spruta eller tryck i spelvyn | R eller klick |
 | Titta runt | Dra över spelvärlden | Vänsterpil, högerpil eller dra med musen |
 | Mobil eller karta | Telefonen eller minikartan | P eller M |
 | Radio | Välj Radio i telefonen | R |
@@ -35,6 +36,12 @@ Ett fristående 3D-spel på en fiktiv kustö. Spela i liggande läge på iPad el
 ## Spelvaluta och uppdrag
 
 I **Uppdrag** finns åtta valfria uppdrag. I **Kupper** kan du tacka ja till tre längre lopp. De börjar i Ouro, Luar eller Banco Oeste. Efter en vattenkupp får du en tidsgräns för att följa de gröna portarna med bil eller motorcykel. Klarar du loppet får du en bonus.
+
+### Vattenlek och fordon
+
+Välj **Resor → Strandpromenaden** i mobilen och ta fram vattenpistolen. Vrid kameran och tryck på **Spruta**. En träff får personen att halka och resa sig igen, och polisen kommer. En miss ger inga stjärnor. I multiplayer ser kompisen vattenstrålen. Varje spelare har egna fotgängare och patruller.
+
+I **Resor** finns också **Helikopterplattan**, **Banddepån** och **Båthamn**. De två första visar utryckningsfordon när de står på basen. I båthamnen kan du köra Maré.
 
 ### Vattenkupp
 

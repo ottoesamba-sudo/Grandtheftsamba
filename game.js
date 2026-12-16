@@ -104,7 +104,89 @@ function swimPose(mesh,cycle){
     a[i+4]=ny*c-nz*s;a[i+5]=ny*s+nz*c;
   }
 }
+// Splash effects run on simulation time, including the recovery animation.
+const jets=[],pools=[],clerks=venues.filter(v=>v.type!=='house').map(v=>({x:v.x,z:v.z+4.78,style:1+v.i%6}));
+const slipping=n=>n.rise>playTime;
+let nextSpray=0,spraySerial=0;
+function spray(){
+  if(!started||app||photoMode||!toyOut||duel||entry||downUntil||driving()||atSea(avatar)||playTime<nextSpray)return;
+  avatar.a=camYaw;danceUntil=0;
+  nextSpray=playTime+.41;spraySerial++;
+  jets.push({x:avatar.x,z:avatar.z,y:groundLevel(avatar)+avatar.y+1.32,a:camYaw,d:0});
+  tone(825,.09,.028);tone(524,.12,.021,'sine',.055);
+}
+function waterPoint(j,d){
+  const [x,z]=rotate(.24,-d,j.a);
+  return [j.x+x,j.y+.068*d-.016*d*d,j.z+z];
+}
+function tickSpray(dt){
+  if(held.has('r')||held.has('spray'))spray();
+  while(pools.length&&playTime-pools[0].at>1.45)pools.shift();
+  for(let i=jets.length-1;i>=0;i--){
+    const j=jets[i];let done=false;
+    const end=j.d+dt*23;
+    while(j.d<end&&!done){
+      const [u,,v]=waterPoint(j,j.d);
+      j.d=min(end,j.d+.16);
+      const [x,y,z]=waterPoint(j,j.d),floorY=groundLevel({x,z});
+      done=blocked(x,z,.045)||walkingObstacle(x,z,u,v)||nearSolid(x,z,.05,u,v)||y<=floorY||j.d>14;
+      if(!done&&y<floorY+1.97){
+        outer:for(const group of [crowd,residents,drivers,clerks])for(const n of group){
+          if(n.dead||abs(x-n.x)>.8||hypot(x-n.x,z-n.z)>.64)continue;
+          done=true;
+          if(!j.remote&&(!n.rise||playTime>=n.rise+.85)){
+            n.rise=playTime+2.35;n.fallAngle=n.a??j.a+PI;
+            alertCity(7);notify('Någon halkade! Polisen är på väg');
+            tone(312,.16,.03);
+          }
+          break outer;
+        }
+      }
+      if(done){
+        pools.push({x,z,y:floorY+.04,at:playTime});
+        jets.splice(i,1);
+      }
+    }
+  }
+}
+function drawSpray(){
+  for(const j of jets){
+    const from=max(.85,j.d-3.1);
+    if(j.d<=from)continue;
+    for(let i=0;i<8;i++){
+      const d=mix(from,j.d,i/8),p=waterPoint(j,d),q=waterPoint(j,mix(from,j.d,(i+1)/8));
+      extras.rod(p,q,.028+i*.005,.035+i*.005,i%3?0x39cfff:0xbbfaff,5,5);
+      q[0]+=.116*sin(d*7);q[1]-=.11;
+      extras.oval(...q,.04,.045,.04,0xaafaff,5,4);
+    }
+  }
+  for(const p of pools){
+    const t=playTime-p.at,r=min(1,.25+t*4)*(1-t/1.45);
+    extras.oval(p.x,p.y,p.z,r,.019,r*.72,0x33b7dc,3,9);
+    if(t<.48)for(let i=0;i<11;i++){
+      const a=i*2.4,d=t*(1.35+i%3*.55);
+      extras.oval(p.x+d*cos(a),p.y+(.48-t)*t*(7+i%5),p.z+d*sin(a),.053,.091,.053,i%2?0xa9ffff:0x42caff,5,4);
+    }
+  }
+}
+const falls=[];
+let fallCount=0;
+function drawFall(n,list,style){
+  const t=2.35-(n.rise-playTime),f=min(1,t/.42,(2.35-t)/.73);
+  const a=f*f*(3-2*f)*1.48,c=cos(a),s=sin(a);
+  const b=falls[fallCount++]??=new Mesh();
+  const data=pose(getRig(style,false),1.3+t*4,.62*f,0,f,b).data;
+  let low=Infinity;
+  for(let i=0;i<data.length;i+=12){
+    const y=data[i+1]-.86,z=data[i+2],ny=data[i+4],nz=data[i+5];
+    data[i+1]=y*c-z*s;data[i+2]=z*c+y*s;
+    data[i+4]=ny*c-nz*s;data[i+5]=nz*c+ny*s;
+    low=min(low,data[i+1]);
+  }
+  list.push([b.upload(gl,true),n.x,groundLevel(n)+.025-low,n.z,n.fallAngle]);
+}
 function drawCitizen(o,list,style,step){
+  if(slipping(o))return drawFall(o,list,style);
   const key=style+(step?10:0);
   let mesh=nearPeople.get(key);
   if(!mesh){mesh=new Mesh();nearPeople.set(key,mesh)}
@@ -116,6 +198,7 @@ function drawCitizen(o,list,style,step){
   list.push([mesh,o.x,.1,o.z,step?o.a:atan2(avatar.x-o.x,o.z-avatar.z)]);
 }
 function drawActors(c=getView()){
+  fallCount=0;
   const list=[],p=avatar;
   const renderPlayer=(o,style=0)=>{
     let swim=o.model<0&&atSea(o),height=swim?-.51:groundLevel(o);
@@ -135,22 +218,15 @@ function drawActors(c=getView()){
     list.push([bodyFor(o,false,full),o.x,groundLevel(o),o.z,o.a,playTime*(o.v||0)]);
   }
   for(const o of crowd)if(!o.dead&&dist(p,o)<(gl?(high?66:49):38)&&inView(c,o.x,o.z,1,2)){
-    if(dist(p,o)<5&&gl)drawCitizen(o,list,1+o.style,dialogue===o&&app==='talk'?0:1);
+    if(slipping(o)||dist(p,o)<5&&gl)drawCitizen(o,list,1+o.style,dialogue===o&&app==='talk'?0:1);
     else list.push([pedestrian(1+o.style,floor((playTime*o.v*5.95+o.x+400)%10)),o.x,.1,o.z,o.a]);
   }
   for(const o of residents)if(dist(p,o)<42&&inView(c,o.x,o.z,1,2))drawCitizen(o,list,o.style,0);
-  for(const v of venues)if(v.type!=='house'&&dist(v,p)<28&&inView(c,v.x,v.z+4.78,1,2))
-    drawCitizen({x:v.x,z:v.z+4.78},list,1+v.i%6,0);
+  for(const o of clerks)if(dist(o,p)<28&&inView(c,o.x,o.z,1,2))drawCitizen(o,list,o.style,0);
   if(!downUntil||!burst)renderPlayer(p);
   if(friend&&dist(p,friend)<reach&&inView(c,friend.x,friend.z,6,friend.y+3))renderPlayer(friend,3);
   drawCityLife(list,c);drawWildlife(list);effects();
-  if(toyOut&&!downUntil&&!driving()){
-    for(let i=0;i<8;i++){
-      const t=(playTime*1.3+i/8)%1,[x,z]=rotate(.25+sin(i*7+t*2)*t*.19,-1.02-t*.92,p.a);
-      const size=.026+.028*t;
-      extras.oval(p.x+x,1.4+p.y+.53*t-1.6*t*t,p.z+z,size,size*1.28,size,i%3?0x4deaff:0xe9fffa,5,5);
-    }
-  }
+  drawSpray();
   if(entry&&entry.o.model<5){
     const {o,sign}=entry,a=o.a,pt=rotate(sign*1.04,-.76,a),q=rotate(sign*(1.04+sin(PI*entry.t)*1.06),.42,a);
     const door=(v,y)=>[o.x+v[0],y,o.z+v[1]];
@@ -288,7 +364,7 @@ function hud(c,now){
   if(car)$('rpm').firstElementChild.style.width=clamp(v/catalog[p.model].speed*100,0,100)+'%';
   if(wasDriving!==car){
     wasDriving=car;
-    $('keys').textContent=car?'WASD  Kör  ·  E  Gå ur  ·  Mellanslag  Bromsa  ·  ← →  Kamera  ·  R  Radio  ·  P  Mobil':'WASD  Gå   ·   E  Kliv in   ·   Skift  Spring   ·   F  Interagera   ·   Q  Vattenpistol   ·   H  Medkit   ·   P  Mobil';
+    $('keys').textContent=car?'WASD  Kör  ·  E  Gå ur  ·  Mellanslag  Bromsa  ·  ← →  Kamera  ·  R  Radio  ·  P  Mobil':'WASD  Gå   ·   E  Kliv in   ·   Skift  Spring   ·   F  Interagera   ·   Q  Vattenpistol  ·  R  Spruta   ·   H  Medkit   ·   P  Mobil';
     $('enter').innerHTML=icon(car?'door':'car');$('enter').ariaLabel=car?'Gå ur':'Kliv in';
     $('hand').innerHTML=icon(car?'drift':'jump');$('hand').ariaLabel=car?'Handbroms':'Hoppa';
     $('gas').hidden=$('brake').hidden=!car;
@@ -383,6 +459,7 @@ onkeydown=e=>{
   if(!e.repeat){
     if(k==='q')return toggleWater();
     if(k==='f')return interact();
+    if(k==='r'&&!driving())spray();
     if(k==='r'&&driving())return phone('radio');
     if(k==='h')return kitAction();
     if(k==='b')return openVital();
@@ -403,11 +480,11 @@ function joy(e){
   stick.x=driving()?drive*(.68+.32*abs(drive)):x/l;stick.y=driving()?0:y/l;
   $('nub').style.transform='translate('+stick.x*r+'px,'+stick.y*r+'px)';
 }
-for(let [id,k] of [['joystick','joy'],['gas','w'],['brake','s'],['hand',' ']]){
+for(let [id,k] of [['joystick','joy'],['gas','w'],['spray','spray'],['brake','s'],['hand',' ']]){
   const b=$(id);
   b.onpointerdown=e=>{
     e.preventDefault();b.setPointerCapture(e.pointerId);touches.set(e.pointerId,k);b.classList.add('pressed');
-    if(k==='joy'){pad=b.getBoundingClientRect();joy(e)}else{held.add(k);if(k===' ')jump()}
+    if(k==='joy'){pad=b.getBoundingClientRect();joy(e)}else{held.add(k);if(k===' ')jump();if(k==='spray')spray()}
   };
   b.onpointermove=e=>{if(touches.get(e.pointerId)==='joy')joy(e)};
   b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{
@@ -416,16 +493,19 @@ for(let [id,k] of [['joystick','joy'],['gas','w'],['brake','s'],['hand',' ']]){
     if(k==='joy'){pad=null;stick.x=stick.y=0;$('nub').style.transform='none'}
   };
 }
+$('spray').onclick=e=>{if(!e.detail)spray()};
 canvas.onpointerdown=e=>{
   if(!started||app)return;
-  canvas.setPointerCapture(e.pointerId);sight={x:e.clientX,y:e.clientY,id:e.pointerId,touch:e.pointerType==='touch'};
+  canvas.setPointerCapture(e.pointerId);sight={moved:0,x:e.clientX,y:e.clientY,id:e.pointerId,touch:e.pointerType==='touch'};
 };
 canvas.onpointermove=e=>{
   if(!sight||sight.id!==e.pointerId)return;
+  sight.moved+=hypot(e.clientX-sight.x,e.clientY-sight.y);
   const factor=save.steer*(sight.touch?1:-1);
   camYaw+=(e.clientX-sight.x)*.00435*factor;camPitch=clamp(camPitch-(e.clientY-sight.y)*.00186*factor,-.22,.72);
   sight.x=e.clientX;sight.y=e.clientY;lookTimeout=driving()?.84:2.45;
 };
+canvas.onpointerup=e=>{if(sight?.id===e.pointerId&&sight.moved<8&&e.button===0)spray()};
 canvas.onlostpointercapture=()=>sight=null;
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();persist();notify('Grafiken pausades. Väntar på återställning…',30000)});
 canvas.addEventListener('webglcontextrestored',()=>location.reload());

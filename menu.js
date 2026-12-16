@@ -17,7 +17,7 @@ function toggleWater(){
     danceUntil=0;toyOut=true;phone('');tone(596,.15);
   }else{
     toyOut=!toyOut;tone(toyOut?690:370,.1);
-    if(toyOut)notify('Vattenpistol · tryck igen inne i en butik');
+    if(toyOut)notify('Tryck på Spruta eller håll R');
   }
 }
 // The physics clock caps long frames. The event clock counts all foreground
@@ -51,6 +51,7 @@ function tickWater(dt){
 }
 function updateWaterHud(){
   const v=insidePlace(),show=!duel&&!driving()&&!entry&&!downUntil&&!atSea(avatar);
+  $('spray').hidden=!show||!toyOut;
   const el=$('water');
   el.hidden=!show;$('countdown').hidden=!waterRun;
   if(!show)return;
@@ -76,7 +77,7 @@ function nearbyPerson(){
   if(driving()||atSea(avatar))return null;
   let best=3.9,o;
   for(let group of [residents,crowd])for(let n of group){
-    if(n.dead)continue;
+    if(n.dead||slipping(n))continue;
     let d=dist(avatar,n);
     if(d<best){best=d;o=n}
   }

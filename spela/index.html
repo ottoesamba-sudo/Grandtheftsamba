@@ -9,7 +9,7 @@
 <base href="../">
 <title>Spela Samba — Costa Azul</title>
 <link rel="icon" type="image/svg+xml" href="./sun.svg">
-<link rel="stylesheet" href="./style.css?v=9">
+<link rel="stylesheet" href="./style.css?v=10">
 </head>
 <body>
 <canvas id="sea" aria-label="Spelvärlden Costa Azul"></canvas>
@@ -40,6 +40,7 @@
   <button id="shop" hidden><span data-icon="kit"></span>Butik</button>
   <button id="interact" hidden></button>
   <div id="wanted" hidden><b id="heatStars"></b><span id="heatHint"></span></div>
+  <button id="spray" hidden>Spruta</button>
   <button id="water" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z M8 15q0 3 3 3"/></svg><span id="waterText">Vattenpistol</span></button>
   <div id="countdown" hidden><div><b id="runName"></b><strong id="runSec"></strong></div><i><i id="runFill"></i></i><small>Stanna i lokalen</small></div>
   <button id="condition"></button>
@@ -71,18 +72,18 @@ window.addEventListener('error',function(e){
   if(e.message){let el=document.getElementById('fail');el.hidden=false;el.textContent='Det gick inte att köra spelet. '+e.message;}
 });
 </script>
-<script src="./software.js?v=9"></script>
-<script src="./engine.js?v=9"></script>
-<script src="./models.js?v=9"></script>
-<script src="./world.js?v=9"></script>
-<script src="./harbor.js?v=9"></script>
-<script src="./rides.js?v=9"></script>
-<script src="./citylife.js?v=9"></script>
-<script src="./pursuit.js?v=9"></script>
-<script src="./menu.js?v=9"></script>
-<script src="./online.js?v=9"></script>
-<script src="./ui.js?v=9"></script>
-<script src="./game.js?v=9"></script>
+<script src="./software.js?v=10"></script>
+<script src="./engine.js?v=10"></script>
+<script src="./models.js?v=10"></script>
+<script src="./world.js?v=10"></script>
+<script src="./harbor.js?v=10"></script>
+<script src="./rides.js?v=10"></script>
+<script src="./citylife.js?v=10"></script>
+<script src="./pursuit.js?v=10"></script>
+<script src="./menu.js?v=10"></script>
+<script src="./online.js?v=10"></script>
+<script src="./ui.js?v=10"></script>
+<script src="./game.js?v=10"></script>
 <script>
   // Start without a menu click. Touch browsers may need a gesture for audio.
   start();

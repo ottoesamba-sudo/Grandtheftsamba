@@ -205,6 +205,7 @@ function phone(page){
         card('Fordon',para('Välj Resor och gå fram till ett fordon. Använd dörrknappen eller E. Ett flygplan lyfter när du håller gasen intryckt. Bromsa över land för att gå ner. Båtar finns vid bryggan.'))+
         card('Verkstad och radio',para('Tryck på fordonets skick för att reparera. Gå in på Oficina 77 för uppgraderingar. Välj en station i Radio när du kör.'))+
         card('I stan',para('Gå in genom en öppen entré och tryck på platsens namn. Prata med personer via F eller pratknappen. Banken tar emot insättningar. Bossa har dansgolv och juice.'))+
+        card('Vattenpistol',para('Ta fram den med Q till fots. Vrid kameran och tryck på Spruta eller håll R. När någon halkar kommer polisen.'))+
         card('Vattenkupp',para('Gå in i en butik eller bank till fots och tryck på Vattenkupp eller Q. Håll dig i lokalen i 10 sekunder för att få pengarna. Om du lämnar lokalen avbryts kuppen.'))+
         card('Polis',para('Gula stjärnor visar hur intensiv jakten är. Flera händelser under samma jakt höjer nivån. Från fyra stjärnor ansluter en helikopter och från fem kommer militärens bandfordon.'))+
         card('Pekskärm',para('Styr med vänster tumme. Håll den gröna pedalen för gas. Bromsa och håll kvar för att backa. Handbromsen hjälper i snäva svängar. Stanna och tryck på dörren för att gå ur. Dra över spelvärlden för att se dig omkring.'))+
